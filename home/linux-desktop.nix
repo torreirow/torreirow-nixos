@@ -51,7 +51,28 @@ services.notify-signal.enable = true;
 # De headless nextcloud-sync (~/Nextcloud, timer) is op 2026-11-05 weggehaald: /Documents stond
 # daardoor dubbel lokaal (6,9 GB) en de rest van de server hoeft niet naar lobos.
 # De wrapper laat maar één GUI-instantie toe (zie module/nextcloud-gui/single-instance.nix).
-home.packages = [ (pkgs.callPackage ./module/nextcloud-gui/single-instance.nix { }) ];
+home.packages = [ (pkgs.callPackage ./module/nextcloud-gui/single-instance.nix { }) pkgs.spogo pkgs.spotify-now ];
+
+# Spotify in de terminal (ncspot): zoeken (F2/`/`), liken met S en aan een playlist toevoegen
+# via O of `:add`. Speelt zelf af via librespot (eigen Spotify Connect-device, premium nodig).
+# Eerste start toont een OAuth-link; daarna staan de credentials in ~/.cache/ncspot.
+# Start in het zoekscherm, dat is hier het dagelijkse gebruik.
+programs.ncspot = {
+  enable = true;
+  settings = {
+    initial_screen = "search";
+    bitrate = 320;
+    gapless = true;
+  };
+};
+
+# Spotify vanaf de CLI voor de nú spelende track (ook als die uit Strawberry komt):
+#   spotify-now            -> huidige track + beste Spotify-match
+#   spotify-now like       -> zoeken en in je bibliotheek opslaan
+#   spotify-now add        -> zoeken en via fzf een playlist kiezen
+#   spotify-now add-to <id|uri|url> [zoekterm]
+# Gebruikt spogo (Spotify Web API). Eenmalig: spogo auth import --browser firefox
+# (de cookies staan daarna in ~/.config/spogo/cookies/default.json).
 
 xdg.configFile."autostart/Nextcloud.desktop".text = ''
   [Desktop Entry]
