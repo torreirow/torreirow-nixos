@@ -179,7 +179,10 @@
   services.aiBlocklist.sites = {
     "toorren.net" = {
       sitemap = true;
-      extraLocations = [ "~ \\.php$" "~* ^/errors/.*\\.png$" ];
+      # De portal loopt via Anubis (modules/nginx-portal.nix): PHP en assets zitten
+      # daarachter, dus geen losse regex-locations meer om te blokkeren. Alleen
+      # /errors/, /landing.png en /dindoa/ gaan buiten Anubis om (bewust).
+      extraLocations = [ ];
     };
     "wereldvanbegrip.nl".sitemap = true;
     # facebookexternalhit staat in de AI-lijst, maar zonder krijgen gedeelde links op
