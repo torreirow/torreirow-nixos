@@ -134,17 +134,9 @@ in
     wantedBy = [ "multi-user.target" ];
     serviceConfig = {
       Type = "simple";
-<<<<<<< Updated upstream
-      # juicefs zoekt `fusermount` in PATH; de standaard service-PATH bevat die niet.
-      path = [
-        pkgs.fuse
-        pkgs.util-linux
-      ];
-=======
       # fuse3 levert fusermount3 voor de go-fuse-fallback; zonder dit staat fusermount
       # niet in de minimale systemd-PATH en faalt een herstart na een kapotte mount.
       path = [ pkgs.fuse3 pkgs.fuse pkgs.util-linux pkgs.gnugrep ];
->>>>>>> Stashed changes
       EnvironmentFile = [
         config.age.secrets.juicefs-immich-env.path
         config.age.secrets.juicefs-immich-passphrase.path
