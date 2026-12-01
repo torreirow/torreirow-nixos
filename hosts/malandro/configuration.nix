@@ -246,6 +246,7 @@
       "test.cckafe.com" = "cckafe@dutchyland.net";
       "devos.dutchyland.net" = "dailydevo@dutchyland.net";
       "noraly.toorren.net" = "noraly@toorren.net";
+      "wouter-resume.toorren.net" = "wouter@toorren.net";
     };
     # Self-hosted Cap CAPTCHA i.p.v. Cloudflare Turnstile.
     capSiteKey = "eaa5abea30";
