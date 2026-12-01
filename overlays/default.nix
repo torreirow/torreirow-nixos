@@ -4,6 +4,10 @@ final: prev:
 {
   spotify-tray-wayland = prev.callPackage ../pkgs/spotify-tray-wayland { };
 
+  spogo = prev.callPackage ../pkgs/spogo { };
+
+  spotify-now = final.callPackage ../pkgs/spotify-now { };
+
   inherit (import ./ssmsh.nix final prev) ssmsh;
 
   gnomeExtensions = prev.gnomeExtensions // {

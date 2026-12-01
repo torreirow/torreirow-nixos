@@ -53,7 +53,10 @@ writeShellApplication {
 
     # Zoekt tracks en laat de gebruiker kiezen. Zet track_uri en track_label.
     select_track() {
-      results=$(spogo search track "$1" --json --limit 10)
+      if ! results=$(spogo search track "$1" --json --limit 10); then
+        echo "spotify-now: zoeken mislukt (auth verlopen? spogo auth status)" >&2
+        exit 1
+      fi
       rows=$(jq -r '
         .items[] | . as $t |
         [ ($t.uri // ""),
@@ -69,7 +72,7 @@ writeShellApplication {
         chosen="$rows"
       elif [ -t 0 ] && [ -t 1 ]; then
         chosen=$(printf '%s\n' "$rows" | fzf --delimiter='\t' --with-nth=2,3 \
-          --prompt='Spotify > ' --height=50%)
+          --prompt='Spotify > ' --height=50%) || exit 130
       else
         chosen=$(head -n1 <<<"$rows")
       fi
@@ -81,7 +84,10 @@ writeShellApplication {
 
     # Laat de gebruiker een playlist kiezen. Zet playlist_id en playlist_label.
     select_playlist() {
-      lists=$(spogo library playlists list --json --limit 50)
+      if ! lists=$(spogo library playlists list --json --limit 50); then
+        echo "spotify-now: playlists ophalen mislukt (auth verlopen? spogo auth status)" >&2
+        exit 1
+      fi
       rows=$(jq -r '
         .items[] | . as $p |
         [ ($p.id // $p.uri // ""),
@@ -93,14 +99,39 @@ writeShellApplication {
       fi
 
       chosen=$(printf '%s\n' "$rows" | fzf --delimiter='\t' --with-nth=2 \
-        --prompt='Playlist > ' --height=50%)
+        --prompt='Playlist > ' --height=50%) || exit 130
       [ -n "$chosen" ] || exit 130
       playlist_id=$(cut -f1 <<<"$chosen")
       playlist_label=$(cut -f2 <<<"$chosen")
     }
 
+    # Spotify's Web API geeft bij like/playlist-mutaties soms 429 met een retry-after hint.
+    # spogo exit dan met 0 maar print "api error"; daarom op output controleren en herhalen.
+    spogo_mutate() {
+      attempt=0
+      while [ "$attempt" -lt 4 ]; do
+        attempt=$((attempt + 1))
+        # Niet `out=$(...)` los: met set -e stopt de shell dan meteen bij een non-zero exit.
+        rc=0
+        out=$("$@" 2>&1) || rc=$?
+        if [ "$rc" -eq 0 ] && ! grep -qi 'api error' <<<"$out"; then
+          return 0
+        fi
+        hint=$(sed -n 's/.*retry-after hint \([0-9][0-9]*\)s.*/\1/p' <<<"$out")
+        if [ -n "$hint" ] && [ "$attempt" -lt 4 ]; then
+          echo "Spotify rate limit; opnieuw over ''${hint}s (poging $attempt/4)..." >&2
+          sleep "$hint"
+          continue
+        fi
+        echo "$out" >&2
+        return 1
+      done
+    }
+
     cmd="''${1:-show}"
-    [ $# -gt 0 ] && shift
+    if [ $# -gt 0 ]; then
+      shift
+    fi
 
     case "$cmd" in
       show|status)
@@ -116,18 +147,18 @@ writeShellApplication {
         ;;
       like)
         select_track "''${*:-$(current_query)}"
-        spogo library tracks add "$track_uri" >/dev/null
+        spogo_mutate spogo library tracks add "$track_uri"
         echo "opgeslagen: $track_label"
         ;;
       unlike)
         select_track "''${*:-$(current_query)}"
-        spogo library tracks remove "$track_uri" >/dev/null
+        spogo_mutate spogo library tracks remove "$track_uri"
         echo "verwijderd uit bibliotheek: $track_label"
         ;;
       add)
         select_track "''${*:-$(current_query)}"
         select_playlist
-        spogo playlist add "$playlist_id" "$track_uri" >/dev/null
+        spogo_mutate spogo playlist add "$playlist_id" "$track_uri"
         echo "toegevoegd aan $playlist_label: $track_label"
         ;;
       add-to)
@@ -139,7 +170,7 @@ writeShellApplication {
         playlist_id=$1
         shift
         select_track "''${*:-$(current_query)}"
-        spogo playlist add "$playlist_id" "$track_uri" >/dev/null
+        spogo_mutate spogo playlist add "$playlist_id" "$track_uri"
         echo "toegevoegd aan $playlist_id: $track_label"
         ;;
       -h|--help|help)
