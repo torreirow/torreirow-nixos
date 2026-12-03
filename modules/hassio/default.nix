@@ -81,6 +81,12 @@
     source = ./templates/stookwijzer.yaml;
   };
 
+  # ATAGTST: weersafhankelijke nachtverlaging + vervroegde ochtendstart.
+  # HA-package met helpers, template-sensoren en automatiseringen.
+  environment.etc."homeassistant/packages/atagtst.yaml" = {
+    source = ./files/package-atagtst.yaml;
+  };
+
 
   # Reset Zigbee USB coordinator bij BOOT — voorkomt SRSP-SYS ping timeout na crash
   # Draait eenmalig bij opstarten (niet bij elke Z2M herstart), want herhaaldelijk
@@ -129,6 +135,12 @@
     cp /etc/homeassistant/templates/airco.yaml /var/lib/homeassistant/templates/airco.yaml
     chown -R root:root /var/lib/homeassistant/templates
     chmod -R 644 /var/lib/homeassistant/templates/*.yaml
+
+    # ATAGTST-package (helpers + automatiseringen)
+    mkdir -p /var/lib/homeassistant/packages
+    cp /etc/homeassistant/packages/atagtst.yaml /var/lib/homeassistant/packages/atagtst.yaml
+    chown root:root /var/lib/homeassistant/packages/atagtst.yaml
+    chmod 644 /var/lib/homeassistant/packages/atagtst.yaml
   '';
 
 
