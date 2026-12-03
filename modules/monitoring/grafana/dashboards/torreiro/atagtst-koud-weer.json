@@ -34,6 +34,7 @@
           "expr": "homeassistant_sensor_temperature_celsius{entity=\"sensor.buitentempsensor_temperature\"}",
           "legendFormat": "Buiten",
           "range": true,
+          "instant": false,
           "refId": "A"
         },
         {
@@ -45,6 +46,7 @@
           "expr": "homeassistant_sensor_temperature_celsius{entity=\"sensor.atag_one_kamer_temp\"}",
           "legendFormat": "Kamer",
           "range": true,
+          "instant": false,
           "refId": "B"
         },
         {
@@ -56,18 +58,8 @@
           "expr": "homeassistant_climate_target_temperature_celsius{entity=\"climate.atag_one\"}",
           "legendFormat": "Doel (thermostaat)",
           "range": true,
+          "instant": false,
           "refId": "C"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "PBFA97CFB590B2093"
-          },
-          "editorMode": "code",
-          "expr": "homeassistant_sensor_temperature_celsius{entity=\"sensor.atagtst_verwachte_minimum_temperatuur\"}",
-          "legendFormat": "Verwachte min. (Buienradar)",
-          "range": true,
-          "refId": "D"
         }
       ],
       "fieldConfig": {
@@ -221,6 +213,7 @@
           "expr": "clamp_min(homeassistant_climate_target_temperature_celsius{entity=\"climate.atag_one\"} - on() homeassistant_sensor_temperature_celsius{entity=\"sensor.atag_one_kamer_temp\"}, 0)",
           "legendFormat": "Tekort (doel - kamer)",
           "range": true,
+          "instant": false,
           "refId": "A"
         }
       ],
@@ -318,6 +311,7 @@
           "expr": "homeassistant_sensor_temperature_celsius{entity=\"sensor.atag_one_cv_water_temp\"}",
           "legendFormat": "Aanvoer",
           "range": true,
+          "instant": false,
           "refId": "A"
         },
         {
@@ -329,6 +323,7 @@
           "expr": "homeassistant_sensor_temperature_celsius{entity=\"sensor.atag_one_cv_retour_temp\"}",
           "legendFormat": "Retour",
           "range": true,
+          "instant": false,
           "refId": "B"
         },
         {
@@ -340,6 +335,7 @@
           "expr": "homeassistant_sensor_temperature_celsius{entity=\"sensor.atag_one_cv_water_temp\"} - on() homeassistant_sensor_temperature_celsius{entity=\"sensor.atag_one_cv_retour_temp\"}",
           "legendFormat": "ΔT",
           "range": true,
+          "instant": false,
           "refId": "C"
         }
       ],
@@ -436,7 +432,8 @@
           "editorMode": "code",
           "expr": "min_over_time(homeassistant_climate_target_temperature_celsius{entity=\"climate.atag_one\"}[24h])",
           "legendFormat": "Setback",
-          "range": true,
+          "range": false,
+          "instant": true,
           "refId": "A"
         }
       ],
@@ -508,7 +505,8 @@
           "editorMode": "code",
           "expr": "homeassistant_sensor_unit_min{entity=\"sensor.atagtst_hersteltijd\"}",
           "legendFormat": "Hersteltijd",
-          "range": true,
+          "range": false,
+          "instant": true,
           "refId": "A"
         }
       ],
@@ -572,7 +570,8 @@
           "editorMode": "code",
           "expr": "homeassistant_sensor_temperature_celsius{entity=\"sensor.atagtst_verwachte_minimum_temperatuur\"}",
           "legendFormat": "Verwacht minimum",
-          "range": true,
+          "range": false,
+          "instant": true,
           "refId": "A"
         }
       ],
@@ -644,7 +643,8 @@
           "editorMode": "code",
           "expr": "increase(homeassistant_sensor_duration_h{entity=\"sensor.atag_one_branduren\"}[24h])",
           "legendFormat": "Branduren",
-          "range": true,
+          "range": false,
+          "instant": true,
           "refId": "A"
         }
       ],
@@ -708,7 +708,8 @@
           "editorMode": "code",
           "expr": "increase(homeassistant_sensor_gas_mu0xb3{entity=\"sensor.gas_meter_gasverbruik\"}[24h])",
           "legendFormat": "Gas",
-          "range": true,
+          "range": false,
+          "instant": true,
           "refId": "A"
         }
       ],
@@ -772,7 +773,8 @@
           "editorMode": "code",
           "expr": "sum_over_time((homeassistant_sensor_temperature_celsius{entity=\"sensor.atag_one_cv_retour_temp\"} > 55)[$__range:5m]) * 5",
           "legendFormat": "Minuten",
-          "range": true,
+          "range": false,
+          "instant": true,
           "refId": "A"
         }
       ],
@@ -844,7 +846,8 @@
           "editorMode": "code",
           "expr": "sum_over_time((homeassistant_sensor_temperature_celsius{entity=\"sensor.buitentempsensor_temperature\"} < 0)[$__range:5m]) / 12",
           "legendFormat": "Uren",
-          "range": true,
+          "range": false,
+          "instant": true,
           "refId": "A"
         }
       ],
@@ -883,6 +886,106 @@
         "textMode": "auto",
         "wideLayout": true
       }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Hersteltijd per ochtend (historie)",
+      "description": "Een punt per dag: de hoogste gemeten hersteltijd in de 26 uur ervoor. Zo blijft de reeks zichtbaar ook al is er per ochtend maar één meting.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "PBFA97CFB590B2093"
+          },
+          "editorMode": "code",
+          "expr": "max_over_time(homeassistant_sensor_unit_min{entity=\"sensor.atagtst_hersteltijd\"}[26h])",
+          "legendFormat": "Hersteltijd (26h-rollup)",
+          "range": true,
+          "instant": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1000000000.0
+              }
+            ]
+          },
+          "unit": "m"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "min",
+            "max",
+            "mean"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "maxDataPoints": 3000,
+      "timeFrom": "14d"
     }
   ],
   "refresh": "5m",
