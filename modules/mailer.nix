@@ -198,6 +198,50 @@ let
       ]);
       mail($toEmail, $subject, $body, $headers);
 
+      // Optionele Signal-melding. Alleen als het formulier het veld
+      // `signalmsg` meestuurt; de nummers staan in de service (agenix), nooit
+      // in het formulier. Best-effort: een fout mag de mail nooit blokkeren.
+      $signalmsg = trim((string)($_POST["signalmsg"] ?? ""));
+      if ($signalmsg !== "") {
+          $signalLines = @file("${cfg.signalNumbersFile}", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+          $signalSender = "";
+          $signalRecipient = "";
+          foreach (($signalLines ?: []) as $line) {
+              if (strpos($line, "SIGNAL_SENDER=") === 0) {
+                  $signalSender = trim(substr($line, strlen("SIGNAL_SENDER=")));
+              } elseif (strpos($line, "SIGNAL_RECIPIENT=") === 0) {
+                  $signalRecipient = trim(substr($line, strlen("SIGNAL_RECIPIENT=")));
+              }
+          }
+          if ($signalSender !== "" && $signalRecipient !== "") {
+              $signalText = $subject . "\n" . $naam . " <" . $email . ">\n\n" . $bericht;
+              if (strlen($signalText) > 1500) {
+                  $signalText = substr($signalText, 0, 1497) . "...";
+              }
+              $signalCh = curl_init("${cfg.signalApi}");
+              curl_setopt_array($signalCh, [
+                  CURLOPT_POST           => true,
+                  CURLOPT_HTTPHEADER     => ["Content-Type: application/json"],
+                  CURLOPT_POSTFIELDS     => json_encode([
+                      "message"    => $signalText,
+                      "number"     => $signalSender,
+                      "recipients" => [$signalRecipient],
+                  ]),
+                  CURLOPT_RETURNTRANSFER => true,
+                  CURLOPT_TIMEOUT        => 5,
+              ]);
+              curl_exec($signalCh);
+              $signalCode = curl_getinfo($signalCh, CURLINFO_HTTP_CODE);
+              $signalErr  = curl_error($signalCh);
+              curl_close($signalCh);
+              if ($signalCode >= 300) {
+                  error_log("mailer: signal mislukt http=$signalCode curl=\"$signalErr\"");
+              }
+          } else {
+              error_log("mailer: signalnummers niet gevonden in ${cfg.signalNumbersFile}");
+          }
+      }
+
       // Redirect terug met bevestiging
       $back = $_SERVER['HTTP_REFERER'] ?? "https://$domain/";
       header("Location: $back?verzonden=1");
@@ -268,7 +312,7 @@ in
           };
         });
         default = {
-          contact = { perHour = 3; perDay = 10; };
+          contact = { perHour = 6; perDay = 10; };
           signup = { perHour = 30; perDay = 80; };
         };
         description = ''
@@ -279,9 +323,36 @@ in
         '';
       };
     };
+
+    signalApi = lib.mkOption {
+      type = lib.types.str;
+      default = "http://127.0.0.1:8088/v2/send";
+      description = ''
+        Lokale signal-cli REST API waar de optionele Signal-melding naartoe gaat.
+        Wordt alleen gebruikt als het formulier een niet-leeg veld `signalmsg` meestuurt.
+      '';
+    };
+
+    signalNumbersFile = lib.mkOption {
+      type = lib.types.str;
+      default = "${config.age.secretsDir}/signal-numbers-mailer";
+      description = ''
+        Bestand met SIGNAL_SENDER= en SIGNAL_RECIPIENT= (per regel). Wordt door
+        de mailer gelezen; de nummers staan dus nooit in het formulier of de repo.
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
+
+    # Kopie van het signal-numbers-secret dat voor nginx leesbaar is, zodat de
+    # PHP-FPM-pool de afzender/ontvanger kan lezen zonder clear_env of env-lekken.
+    age.secrets.signal-numbers-mailer = {
+      file = ../secrets/signal-numbers.age;
+      owner = "nginx";
+      group = "nginx";
+      mode = "0400";
+    };
 
     services.phpfpm.pools.mailer = {
       user = "nginx";

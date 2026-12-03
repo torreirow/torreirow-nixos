@@ -26,9 +26,11 @@ let
     "eghupload.toorren.net" = "1e0423de-8655-4832-8956-b0dbd78f0251";
   };
   # Locations die HTML leveren, als het niet alleen "/" is.
-  htmlLocations = { "toorren.net" = [ "/" "~ \\.php$" ]; };
+  # toorren.net draait sinds de Anubis-proxy volledig via `location /` (PHP zit op de
+  # lokale backend-vhost), dus alleen "/" volstaat daar.
+  htmlLocations = { };
   # Proxied sites: de backend moet ongecomprimeerd antwoorden, anders kan sub_filter niets.
-  proxiedSites = [ "eghupload.toorren.net" ];
+  proxiedSites = [ "eghupload.toorren.net" "toorren.net" ];
   # Bewust niet: onzeovereenkomst.wereldvanbegrip.nl (DocuSeal). Een app met vertrouwelijke
   # documenten, en de strikte CSP (script-src met nonce) blokkeert het script terecht.
 

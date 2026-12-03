@@ -110,6 +110,7 @@ environment.systemPackages = with pkgs; [
     cowsay
     csvkit
     curl
+    dart-sass # vereist voor Hugo css.Sass (dartsass-transpiler)
     dig
     digikam
     displaylink
@@ -212,7 +213,7 @@ environment.systemPackages = with pkgs; [
     yelp # Help view
     yj
     yq
-    yt-dlp
+    unstable.yt-dlp
     zip
     zoom-us
     jitsi-meet-electron   # desktop-app (client), niet de server-module
