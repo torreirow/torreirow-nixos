@@ -38,6 +38,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   DNS-storing de mesh niet blokkeert. Docs, spec en statuspagina-rollen bijgewerkt.
 
 ### Added
+- **Opruimtimer voor DocuSeal pg_dump-kopieën** (`modules/docseal.nix`). De dump die vóór een
+  image-upgrade wordt gemaakt is een tijdelijk vangnet; `docseal-dump-cleanup.timer` verwijdert
+  dagelijks (met 1 uur jitter) `docseal-pre-*.dump` in `/data/external/docseal` dat ouder is
+  dan 7 dagen. Alleen op de bovenste map, niet-recursief, zodat de documenten in
+  `docuseal/` buiten schot blijven.
 - **vuln-radar: versiebewust CVE-dashboard op `vulns.toorren.net`** (`modules/vuln-radar.nix`,
   `modules/vuln-radar.py`, `docs/vuln-radar.md`). Leest een Nix+JSON-inventaris, matcht
   `dpkg`/`nix`/`upstream`-packages tegen Debian-/Ubuntu-trackers, NVD/vendor-changelogs en

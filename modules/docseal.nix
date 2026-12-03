@@ -56,6 +56,29 @@
     requires = [ "postgresql.target" ];
   };
 
+  # De pg_dump die vóór een image-upgrade wordt gemaakt is een tijdelijk
+  # vangnet. Deze timer ruimt zulke kopieën na 7 dagen op. Bewust alleen op
+  # `docseal-pre-*.dump` in de bovenste map: de documenten zelf staan in
+  # /data/external/docseal/docuseal en blijven ongemoeid.
+  systemd.services.docseal-dump-cleanup = {
+    description = "Ruim oude DocuSeal pg_dump-kopieën op";
+    serviceConfig.Type = "oneshot";
+    script = ''
+      ${pkgs.findutils}/bin/find /data/external/docseal \
+        -maxdepth 1 -type f -name 'docseal-pre-*.dump' -mtime +7 -print -delete
+    '';
+  };
+
+  systemd.timers.docseal-dump-cleanup = {
+    description = "Dagelijkse opruiming van DocuSeal pg_dump-kopieën";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "daily";
+      RandomizedDelaySec = "1h";
+      Persistent = true;
+    };
+  };
+
   # Create docseal data directories
   systemd.tmpfiles.rules = [
     "d /data/external/docseal 0755 root root -"
