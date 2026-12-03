@@ -101,8 +101,8 @@ in
     requires = [ "init-paperless-net.service" ];
   };
   systemd.services.docker-paperless-webserver = {
-    after = [ "init-paperless-net.service" "postgresql.service" ];
-    requires = [ "init-paperless-net.service" ];
+    after = [ "init-paperless-net.service" "postgresql.target" ];
+    requires = [ "init-paperless-net.service" "postgresql.target" ];
   };
 
   services.nginx.virtualHosts."docs.toorren.net" = {

@@ -85,11 +85,18 @@
     ];
   };
 
+  # Vikunja pas starten als PostgreSQL klaar is (anders start-limit-hit na een stroomstoring).
+  systemd.services.vikunja = {
+    after = [ "postgresql.target" "postgres-set-vikunja-password.service" ];
+    requires = [ "postgresql.target" ];
+    wants = [ "postgres-set-vikunja-password.service" ];
+  };
+
   # Set vikunja user password after PostgreSQL starts
   systemd.services.postgres-set-vikunja-password = {
     description = "Set PostgreSQL password for vikunja";
-    after = [ "postgresql.service" ];
-    requires = [ "postgresql.service" ];
+    after = [ "postgresql.target" ];
+    requires = [ "postgresql.target" ];
     wantedBy = [ "multi-user.target" ];
 
     serviceConfig = {

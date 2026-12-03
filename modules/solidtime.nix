@@ -231,8 +231,8 @@ in
           {
             postgres-set-solidtime-password = {
               description = "Set PostgreSQL password for solidtime";
-              after = [ "postgresql.service" ];
-              requires = [ "postgresql.service" ];
+              after = [ "postgresql.target" ];
+              requires = [ "postgresql.target" ];
               wantedBy = [ "multi-user.target" ];
 
               serviceConfig = {
@@ -257,7 +257,8 @@ in
             "${backend}-solidtime-scheduler"
             "${backend}-solidtime-queue"
           ] (_: {
-            after = [ "postgres-set-solidtime-password.service" ];
+            after = [ "postgresql.target" "postgres-set-solidtime-password.service" ];
+            requires = [ "postgresql.target" ];
             wants = [ "postgres-set-solidtime-password.service" ];
           });
       })

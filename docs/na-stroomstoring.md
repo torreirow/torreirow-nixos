@@ -66,6 +66,20 @@ sudo systemctl status vikunja.service
 
 ---
 
+### Automatisch wachten op PostgreSQL (sinds 2026-11-30)
+
+Na de stroomstoring van 30 nov faalden `vikunja`, `pocket-id` en daardoor `oauth2-proxy`
+(OIDC-discovery → 502) met `start-limit-hit`, omdat ze geen ordering op PostgreSQL hadden.
+Alle diensten die de host-PostgreSQL gebruiken hebben nu `after`/`requires` op
+`postgresql.target` (= `postgresql.service` + `postgresql-setup.service`): vikunja, pocket-id,
+umami, docker-docseal, docker-paperless-webserver en de solidtime-containers (immich, atuin en
+juicefs-immich hadden het al). `oauth2-proxy` start na `pocket-id` met `RestartSec=5s`, zodat
+de start-limit (5× in 10s) niet volloopt terwijl Pocket ID nog opstart.
+
+Faalt er toch iets: `sudo systemctl restart pocket-id oauth2-proxy vikunja`.
+
+---
+
 ## 5. Docker containers
 
 Controleer of alle containers draaien:

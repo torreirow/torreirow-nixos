@@ -53,7 +53,11 @@ in
     file = ../secrets/umami-env.age;
     mode = "0400";
   };
-  systemd.services.umami.serviceConfig.EnvironmentFile = config.age.secrets.umami-env.path;
+  systemd.services.umami = {
+    serviceConfig.EnvironmentFile = config.age.secrets.umami-env.path;
+    after = [ "postgresql.target" ];
+    requires = [ "postgresql.target" ];
+  };
 
   services.umami = {
     enable = true;

@@ -49,6 +49,12 @@
     ];
   };
 
+  # DocSeal gebruikt de host-PostgreSQL (via host.docker.internal).
+  systemd.services.docker-docseal = {
+    after = [ "postgresql.target" ];
+    requires = [ "postgresql.target" ];
+  };
+
   # Create docseal data directories
   systemd.tmpfiles.rules = [
     "d /data/external/docseal 0755 root root -"
