@@ -40,6 +40,23 @@ let
   networkName = "solidtime-network";
   dataDir = "/data/external/solidtime";
 
+  commonExtra = [
+    "--network=${networkName}"
+    "--add-host=host.docker.internal:host-gateway"
+  ];
+
+  # De healthcheck in het image test Caddy's metrics-poort (2019) en is alleen
+  # zinvol voor de http-container. Queue en scheduler draaien geen webserver en
+  # stonden daardoor permanent op "unhealthy"; die kijken nu naar het proces dat
+  # supervisor voor hen beheert.
+  supervisorHealthcheck = program: [
+    "--health-cmd=supervisorctl status | grep -q '${program}.*RUNNING'"
+    "--health-interval=30s"
+    "--health-timeout=10s"
+    "--health-retries=3"
+    "--health-start-period=60s"
+  ];
+
   # Alle solidtime-containers delen dezelfde mounts en omgeving.
   common = {
     image = "solidtime/solidtime:${cfg.version}";
@@ -51,10 +68,7 @@ let
       "${dataDir}/app-storage:/var/www/html/storage/app"
     ];
     environmentFiles = [ cfg.environmentFile ];
-    extraOptions = [
-      "--network=${networkName}"
-      "--add-host=host.docker.internal:host-gateway"
-    ];
+    extraOptions = commonExtra;
   };
 in
 {
@@ -150,6 +164,7 @@ in
 
           solidtime-scheduler = common // {
             environment.CONTAINER_MODE = "scheduler";
+            extraOptions = commonExtra ++ supervisorHealthcheck "scheduler_0";
           };
 
           solidtime-queue = common // {
@@ -157,15 +172,13 @@ in
               CONTAINER_MODE = "worker";
               WORKER_COMMAND = "php /var/www/html/artisan queue:work";
             };
+            extraOptions = commonExtra ++ supervisorHealthcheck "worker_0";
           };
 
           solidtime-gotenberg = {
             image = "gotenberg/gotenberg:8";
             dependsOn = [ ];
-            extraOptions = [
-              "--network=${networkName}"
-              "--add-host=host.docker.internal:host-gateway"
-            ];
+            extraOptions = commonExtra;
           };
         };
 

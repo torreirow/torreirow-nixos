@@ -7,6 +7,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## NEXT VERSION
 
 ### Fixed
+- **solidtime-queue en -scheduler stonden permanent op "unhealthy"** (`modules/solidtime.nix`).
+  De healthcheck in het image test Caddy's metrics-poort 2019, die alleen de http-container
+  draait; de worker en scheduler kregen daardoor elke 30 seconden een fail. Beide hebben nu
+  een eigen healthcheck op het supervisor-proces (`worker_0` resp. `scheduler_0`), met een
+  gedeelde `commonExtra` voor netwerk en host-gateway.
 - **Immich 502 na een rebuild: JuiceFS-mount herstelt van een kapotte FUSE-mount**
   (`modules/juicefs-immich.nix`, `modules/immich.nix`). Een mislukte umount liet
   `/data/juicefs-immich` achter als "Transport endpoint is not connected"; een volgende start
