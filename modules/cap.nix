@@ -70,12 +70,12 @@ in
       };
 
       cap = {
-        # Gepind op 4.0.12 (2026-11-12). De 4.0-build van 2026-11-09 crashte op
+        # Gepind op 4.0.23 (2026-11-30). De 4.0-build van 2026-11-09 crashte op
         # malandro's Celeron J3455 met "Illegal instruction": niet Bun, maar de
         # meegeleverde DuckDB 2.0 vereist AVX2+FMA. Sinds 4.0.10 gebruikt capd
-        # DuckDB 1.4.5, dat zonder AVX2 werkt. Pas bijwerken nadat een nieuwe
-        # build hier getest is.
-        image = "tiago2/cap@sha256:e9cd4884f35ca6bcedb6a27fa92be55813bfe64fe2cae93a084ec8d20e1aebd5";
+        # DuckDB 1.4.5, dat zonder AVX2 werkt. 4.0.23 is hier vooraf getest
+        # (DuckDB opent zonder SIGILL). Blijf elke nieuwe build eerst testen.
+        image = "tiago2/cap@sha256:81e667e7a73aa1bbd3826c3b77e2dd9b31219ce5c42cd3fa23d648f183b76416";
         # Alleen op loopback; nginx doet TLS + reverse proxy.
         ports = [ "127.0.0.1:3009:3000" ];
         volumes = [ "${dataDir}/events:/usr/src/app/data" ];

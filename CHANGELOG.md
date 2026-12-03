@@ -17,6 +17,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `PartOf=juicefs-immich.service`, zodat een mount-restart Immich mee herstart.
 
 ### Changed
+- **Container-images bijgewerkt (Diun-signalen van 2026-12-03)** (`modules/cap.nix`,
+  `modules/docseal.nix`). Tag-gebaseerd (pull + restart): bentopdf 1.31.9, wallos 5.13.0,
+  signal-cli, valkey 9-alpine, mosquitto 2.1.4, zigbee2mqtt 2.14.4, paperless-ngx 3.5.1
+  (+ redis 8), home-assistant 2026.12.0. Gepind: cap 4.0.12 → 4.0.23 (vooraf getest op de
+  J3455: DuckDB opent zonder "Illegal instruction") en DocuSeal 2.5.1 → 3.4.1, waarvan de
+  overschreven views byte-identiek bleken, dus `docseal-custom/templates` ongewijzigd;
+  `upstream-2.5.1/` vervangen door `upstream-3.4.1/`. Vooraf een `pg_dump` van de
+  docseal-database naar `/data/external/docseal/`.
 - **Nebula: farol is nu de enige lighthouse en relay** (`modules/nebula.nix`). Malandro is een
   gewone node. Als lighthouse stond hij in de `static_host_map` van elke node, waardoor nodes
   hem direct dialden en farol nooit om zijn relay vroegen; achter NAT zonder UDP-forward bleef

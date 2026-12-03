@@ -12,8 +12,9 @@
   virtualisation.oci-containers.containers.docseal = {
     # Pinned to specific version to ensure custom templates stay compatible
     # Update manually by changing SHA256 digest after testing
-    # Current: latest as of 2026-04-30
-    image = "docuseal/docuseal@sha256:a43e629c6d0726734afcd192b133efd153dfa7cdf099b29c0cbbe463597da0bb";
+    # Current: 3.4.1 (2026-11-30). De overschreven views zijn ongewijzigd t.o.v.
+    # 2.5.1, dus de custom templates zijn één-op-één overgenomen.
+    image = "docuseal/docuseal@sha256:a04d43bf6367d92f4e056c5fa289d315170f48cf48e1066979e0b12d4085188d";
     environment = {
       # Public URL
       HOST = "onzeovereenkomst.wereldvanbegrip.nl";
