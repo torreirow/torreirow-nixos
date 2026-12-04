@@ -15,6 +15,7 @@
     ./lobos-secrets.nix
     ../../modules/claude.nix
     ./midi.nix
+    ../../modules/nebula-arcana.nix
     ./security-hardening.nix
     ./suspend-wakeup.nix
     ./remarkable-network.nix
