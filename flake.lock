@@ -776,11 +776,11 @@
         "nixvim": "nixvim_2"
       },
       "locked": {
-        "lastModified": 1796130582,
-        "narHash": "sha256-sGzT1lsKqKvRHvUY+JxcR3PJ2MaF348EkqUivGopBE0=",
+        "lastModified": 1796381778,
+        "narHash": "sha256-yBMxjvm8JAWGP8FyKtzPiyxquzAVowskHV5n7GnnBn4=",
         "ref": "refs/heads/main",
-        "rev": "34a37d34e79e5ff42a7816171a0b7d33e830cfa5",
-        "revCount": 22,
+        "rev": "3dcb1f30a8cea2d19d32c8d6b1f10b9cc777368b",
+        "revCount": 23,
         "type": "git",
         "url": "ssh://git@github.com/torreirow/nixvim"
       },
