@@ -222,8 +222,9 @@ automation:
       - condition: template
         value_template: >-
           {% set start = today_at(states('input_datetime.atagtst_nacht_start')) %}
-          {% set wake = today_at(states('input_datetime.atagtst_ochtend')) %}
-          {{ now() >= start or now() < wake }}
+          {% set stop = today_at(states('input_datetime.atagtst_ochtend'))
+             - timedelta(minutes=states('sensor.atagtst_vervroeging_minuten') | int(0)) %}
+          {{ now() >= start or now() < stop }}
       - condition: template
         value_template: >-
           {{ (state_attr('climate.atag_one', 'temperature') | float(0)) | round(1)
@@ -254,12 +255,8 @@ automation:
       - condition: template
         value_template: >-
           {% set wake = today_at(states('input_datetime.atagtst_ochtend')) %}
-          {% set start = wake - timedelta(minutes=states('sensor.atagtst_vertrek_minuten') | int(0)) %}
+          {% set start = wake - timedelta(minutes=states('sensor.atagtst_vervroeging_minuten') | int(0)) %}
           {{ now() >= start and now() < wake }}
-      - condition: template
-        value_template: >-
-          {{ (state_attr('climate.atag_one', 'temperature') | float(0))
-             < (states('input_number.atagtst_ochtend_doel') | float(20.5)) - 0.1 }}
     actions:
       # Eerste keer vandaag: meting starten en oude hersteltijd wissen.
       - if:
@@ -277,11 +274,19 @@ automation:
               entity_id: input_datetime.atagtst_meting_start
             data:
               datetime: "{{ now() }}"
-      - action: climate.set_temperature
-        target:
-          entity_id: climate.atag_one
-        data:
-          temperature: "{{ states('input_number.atagtst_ochtend_doel') | float(20.5) }}"
+      # Alleen zetten als de kamer nog onder doel zit; de meting hierboven
+      # start ook als ATAG zelf al heeft voorverwarmd.
+      - if:
+          - condition: template
+            value_template: >-
+              {{ (state_attr('climate.atag_one', 'temperature') | float(0))
+                 < (states('input_number.atagtst_ochtend_doel') | float(20.5)) - 0.1 }}
+        then:
+          - action: climate.set_temperature
+            target:
+              entity_id: climate.atag_one
+            data:
+              temperature: "{{ states('input_number.atagtst_ochtend_doel') | float(20.5) }}"
     mode: single
 
   - id: atagtst_003
