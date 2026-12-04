@@ -91,7 +91,11 @@ in
         root = "/var/www";
       };
 
+      # Relatieve redirects: deze backend luistert op 9305, waardoor nginx bij
+      # bijv. /week -> /week/ anders "http://toorren.net:9305/week/" in de
+      # Location zet; die poort is publiek niet bereikbaar.
       extraConfig = ''
+        absolute_redirect off;
         index index.php index.html;
       '';
     };
