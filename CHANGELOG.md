@@ -7,6 +7,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## NEXT VERSION
 
 ### Fixed
+- **it-tools bleef zichzelf herladen, vooral bij typen in de zoekbalk** (`modules/ittools.nix`).
+  De SPA draait achter een service worker en laadt ~460 tool- en icoonchunks lazy. Zodra de
+  Authelia-sessie wegvalt (`inactivity = 5m`), gaf `auth_request` op elke chunk een 401 → 302
+  naar de portal. De service worker cachete dat HTML-antwoord onder de `.js`-URL
+  (`CacheFirst`, `statuses: [0, 200]`), de dynamische import mislukte en de app antwoordt daarop
+  met `window.location.reload()`: een refresh-lus die ook na opnieuw inloggen bleef, omdat de
+  vergiftigde cache bleef staan. De statische build-output (`/assets/`, `/sw.js`,
+  `workbox-*.js`, favicons, de JSON/markdown-config en `/figlet-fonts/`) valt nu buiten
+  `auth_request`; de documenten zelf blijven achter Authelia. `sw.js` krijgt
+  `Cache-Control: no-store`. Een browser die de lus al had, moet één keer zijn site-data voor
+  `ittools.toorren.net` wissen.
 - **solidtime-queue en -scheduler stonden permanent op "unhealthy"** (`modules/solidtime.nix`).
   De healthcheck in het image test Caddy's metrics-poort 2019, die alleen de http-container
   draait; de worker en scheduler kregen daardoor elke 30 seconden een fail. Beide hebben nu
