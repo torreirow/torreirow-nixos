@@ -19,6 +19,18 @@
 
   services.nginx = {
     enable = true;
+
+    # Deploy-gate: herladen i.p.v. herstarten bij een configwijziging.
+    # Met de standaard (restart) stopt switch-to-configuration eerst de oude
+    # nginx en start daarna de nieuwe; faalt die start (zoals op 2026-12-09 met
+    # een ontbrekende dav-module), dan ligt de hele 443-poort plat en was het
+    # enige signaal een mislukte MCP-verbinding.
+    # Met enableReload bestaat ExecReload uit `nginx -t -c /etc/nginx/nginx.conf`
+    # gevolgd door `kill -HUP $MAINPID`: een ongeldige config wordt dus nooit
+    # toegepast, de draaiende master blijft de oude config serveren, en de
+    # mislukte reload laat switch-to-configuration met exitcode 4 eindigen.
+    enableReload = true;
+
     #sslCertificate = "/var/lib/acme/toorren.net/fullchain.pem";
     #sslCertificateKey = "/var/lib/acme/toorren.net/key.pem";
 
