@@ -11,6 +11,8 @@ programs.direnv = {
 programs.fzf = {
     enable = true;
     enableZshIntegration = true;
+    # Ctrl-R blijft van atuin (zo was het al: atuin wordt ná fzf gesourced). HM 26.11 eist dat expliciet.
+    historyWidget.command = "";
   };
  programs.jq = {
     enable = true;

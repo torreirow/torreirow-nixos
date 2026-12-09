@@ -31,7 +31,6 @@
       # CNAME: _acme-challenge.wereldvanbegrip.nl -> _acme-challenge.wvb.toorren.net
       # CNAME: _acme-challenge.www.wereldvanbegrip.nl -> _acme-challenge.wvb.toorren.net
       dnsResolver = "1.1.1.1:53";  # Use Cloudflare DNS to follow CNAME
-      dnsPropagationCheck = true;
     };
 
     certs."cckafe.com" = {
@@ -44,7 +43,6 @@
       # CNAME: _acme-challenge.cckafe.com -> _acme-challenge.cckafe.toorren.net
       # (dekt zowel *.cckafe.com als de apex; beide gebruiken _acme-challenge.cckafe.com)
       dnsResolver = "1.1.1.1:53";  # Cloudflare DNS om de CNAME te volgen
-      dnsPropagationCheck = true;
     };
   };
   users.users.nginx.extraGroups = [ "acme" ];

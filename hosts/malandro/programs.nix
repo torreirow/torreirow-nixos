@@ -75,7 +75,7 @@
     ruby
     scrot
     seahorse
-    silver-searcher
+    silver-searcher-ng   # fork van silver-searcher (verwijderd in 26.11), levert nog steeds `ag`
     smug
     spotdl
     spotify

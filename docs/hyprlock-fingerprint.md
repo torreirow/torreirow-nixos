@@ -38,6 +38,8 @@ in allebei op PATH, nu hetzelfde store-path). fprintd draait met **`--no-timeout
 (`hosts/lobos/configuration.nix`).
 
 **Let op bij nixpkgs-bumps:** past de patch niet meer, dan krijg je een buildfout (niet stil falen).
+**2026-12-09 (nixpkgs 26.11):** hyprlock is nu 0.9.7; PR #1049 zit er nog niet in. Patch opnieuw tegen 0.9.7 gezet (alleen de struct-uitlijning in `Fingerprint.hpp` was verschoven; de `PrepareForSleep`-handler heeft upstream nu een `isSignalFromService`-check, onze logica komt daarna). Hertest snel-opnieuw-vergrendelen i.v.m. #1074.
+
 **Niet blind naar hyprlock 0.9.6:** issue **#1074** meldt dat snel opnieuw vergrendelen daar juist slechter
 werkt. Haal de patch weg zodra upstream PR #1049 (of gelijkwaardig) gemerged is.
 

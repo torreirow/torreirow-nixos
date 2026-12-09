@@ -272,7 +272,6 @@
 #  boot.kernelPackages = pkgs.linuxKernel.packages.linux_6_1;
   boot.supportedFilesystems = [ "ntfs" ];
   boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
-  boot.initrd.systemd.enable = true;
   security.tpm2.enable = true;
   security.sudo = {
     wheelNeedsPassword = false;

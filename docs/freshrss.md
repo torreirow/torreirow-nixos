@@ -129,7 +129,9 @@ sudo -u freshrss env DATA_PATH=/var/lib/freshrss "$CLI/import-for-user.php" \
 
 ## nginx
 
-- `modules/nginx.nix` pint nginx op **1.30.7** (patchrelease met de fix voor
-  CVE-2026-123633/123007); weghalen zodra de nixpkgs-pin ≥ 1.30.7 levert.
+- nixpkgs 26.11 levert nginx **1.30.8**, dus de oude 1.30.7-pin (fix voor
+  CVE-2026-123633/123007) is vervallen. `modules/nginx.nix` zet nu alleen nog de
+  DAV-ext-module terug die 26.11 uit de standaardlijst van `nginxStable` haalde
+  (nodig voor `dav_ext_methods` van Baikal).
 - HTTP/2 staat op malandro **uit** voor alle vhosts (`modules/nginx-no-http2.nix`). Nieuwe
   vhost toevoegen aan de lijst, anders faalt de build via de assertion.

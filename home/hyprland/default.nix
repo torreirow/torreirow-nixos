@@ -90,6 +90,7 @@ in
     };
 
     home.pointerCursor = {
+      enable = true;  # HM 26.11: niet meer impliciet via het definiëren van pointerCursor
       package = pkgs.adwaita-icon-theme;
       name = "Adwaita";
       size = 24;
