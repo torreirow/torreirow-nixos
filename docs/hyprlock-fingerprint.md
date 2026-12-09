@@ -49,3 +49,5 @@ bleef met `--no-timeout` door de suspend heen draaien. Niet aangetoond: dat het 
 gelopen heeft (hyprlock logt niet naar de journal, en de close-hang trad bij de hertest niet op).
 
 **Status:** ✅ Live en getest.
+
+**Inloggen (greetd/ReGreet):** daar staat de vinger bewust uit (`login.fprintAuth = false`), omdat een vinger-login de keyring niet opent. Zie `docs/login-greeter.md`.
