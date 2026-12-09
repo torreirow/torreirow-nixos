@@ -69,7 +69,7 @@
 
   # ===== GNOME Packages =====
   environment.gnome.excludePackages = (with pkgs; [
-    gnome-photos
+    loupe
     gnome-tour
   ]) ++ (with pkgs.gnome; [
     # gnome-characters
