@@ -12,11 +12,21 @@ het moment zelf moet weten (waar spullen liggen, wat mee te nemen, adres) hoort 
 
 ## Gereedschap
 
-Laad eerst de schema's (deferred tools):
+Deze skill werkt in elke agent-omgeving met de Vikunja-MCP-server `vikunja`. Hieronder heten de
+tools kortweg `projects_list`, `tasks_create`, `tasks_update` en `tasks_delete`. De echte naam
+hangt van de omgeving af:
 
-```
-ToolSearch  select:mcp__vikunja__tasks_create,mcp__vikunja__projects_list,mcp__vikunja__tasks_update,mcp__vikunja__tasks_delete
-```
+| Omgeving    | Toolnaam                      | Vraag-tool        | Voorbereiding                                     |
+|-------------|-------------------------------|-------------------|---------------------------------------------------|
+| Claude Code | `mcp__vikunja__tasks_create`  | `AskUserQuestion` | schema's laden met `ToolSearch select:mcp__vikunja__tasks_create,mcp__vikunja__projects_list,mcp__vikunja__tasks_update,mcp__vikunja__tasks_delete` |
+| opencode    | `vikunja_tasks_create`        | `question`        | geen                                              |
+| anders      | de tool die op `tasks_create` eindigt | wat er is  | geen                                              |
+
+Zijn er geen Vikunja-tools, stop dan en meld dat de MCP-server `vikunja` niet geconfigureerd of
+niet bereikbaar is. Ga niet zelf met een token de REST-API aanroepen.
+
+Voor datums heb je een shell met GNU `date` nodig (de Bash-tool in Claude Code, `bash` in
+opencode).
 
 ## Werkwijze
 
@@ -36,12 +46,13 @@ ToolSearch  select:mcp__vikunja__tasks_create,mcp__vikunja__projects_list,mcp__v
 als het om een afspraak met een vast tijdstip gaat. Alleen bij een echte "voor die dag af"-taak
 zonder uur-herinneringen mag je zonder tijd verder; noem dat dan expliciet.
 
-#### Interactief vragen met `AskUserQuestion`
+#### Interactief vragen
 
-Ontbreekt er iets, vraag het dan **interactief** met de tool `AskUserQuestion`, niet als
-platte tekst in je antwoord. Bundel alle open vragen in **één** aanroep (maximaal 4 vragen).
-Elke vraag heeft 2–4 opties, en de gebruiker kan altijd zelf iets typen via "Other". Zet de
-aanbevolen optie bovenaan met "(Recommended)" achter het label.
+Ontbreekt er iets, vraag het dan **interactief** met de vraag-tool van de omgeving (zie de tabel
+bij Gereedschap), niet als platte tekst in je antwoord. Bundel alle open vragen in **één**
+aanroep (maximaal 4 vragen). Elke vraag heeft 2–4 opties, en de gebruiker kan altijd zelf iets
+typen. Zet de aanbevolen optie bovenaan met "(Recommended)" achter het label. Heeft de omgeving
+geen vraag-tool, stel de vragen dan als genummerde lijst met de opties erbij, in één bericht.
 
 Welke vragen je stelt hangt af van wat er ontbreekt:
 
@@ -63,7 +74,7 @@ Welke vragen je stelt hangt af van wat er ontbreekt:
 
 Wordt de skill zonder enige gegevens aangeroepen (alleen `/vikunja-afspraak`), vraag dan eerst
 in gewone tekst wat de afspraak is: titel en datum/tijd kun je niet zinnig als meerkeuze
-aanbieden. Vraag daarna wat nog ontbreekt met `AskUserQuestion`.
+aanbieden. Vraag daarna wat nog ontbreekt met de vraag-tool.
 
 Ga pas aanmaken als alle verplichte gegevens bekend zijn.
 

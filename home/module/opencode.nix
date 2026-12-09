@@ -35,6 +35,25 @@
             };
           };
         };
+        # Vikunja-MCP voor de skill vikunja-afspraak. Het token staat buiten de
+        # nix-store in ~/.config/opencode/vikunja-token (eenmalig zelf aanmaken).
+        mcp.servers.vikunja = {
+          type = "remote";
+          url = "https://tasks.toorren.net/api/v2/mcp";
+          headers.Authorization = "Bearer {file:~/.config/opencode/vikunja-token}";
+          # "auto" probeert eerst MCP 2026-07-28; Vikunja kent dat niet, wat per
+          # verbinding ~30s kost (subscriptions/listen ack timed out) vóór de fallback.
+          protocol = "legacy";
+        };
+        # LinnyTRW: het notitieboek (linny-mcp op malandro) via de lokale ssh-tunnel
+        # (services.linny-mcp-tunnel, 127.0.0.1:8096). Het `claude-web`-token
+        # (read:*,write:*, uit Vaultwarden) staat buiten de nix-store in
+        # ~/.config/opencode/linny-token. Zie docs/linny-mcp.md.
+        mcp.servers.linny = {
+          type = "remote";
+          url = "http://127.0.0.1:8096/mcp";
+          headers.Authorization = "Bearer {file:~/.config/opencode/linny-token}";
+        };
         compaction = {
           auto = true;
           keep = { tokens = 15000; };
@@ -76,5 +95,7 @@
       }
     '';
     xdg.configFile."opencode/skills/i-have-adhd/SKILL.md".source = ./codevibing/skills/i-have-adhd/SKILL.md;
+    # Zelfde bestand als de Claude Code-skill; de tekst is omgevingsonafhankelijk.
+    xdg.configFile."opencode/skills/vikunja-afspraak/SKILL.md".source = ./codevibing/skills/vikunja-afspraak/SKILL.md;
     xdg.configFile."opencode/plugins/rtk.js".source = ./codevibing/opencode-rtk-plugin.js;
 }
