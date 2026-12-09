@@ -3,6 +3,21 @@
 # GNOME Desktop + Wayland configuratie voor GNOME 49+
 # Bevat fixes voor Qt en Electron apps die geen venster tonen op Wayland
 
+let
+  # Schaduwt de `hyprland.desktop` van het Hyprland-pakket (start-hyprland, GEEN uwsm) voor de greeter:
+  # zonder uwsm start xdg-desktop-autostart.target niet (geen nm-applet/blueman in de tray).
+  # Staat vooraan in XDG_DATA_DIRS van de greeter; Hidden/NoDisplay laat de sessie wegvallen.
+  # Zie openspec change lobos-login-greeter (D2).
+  greeterSessions = pkgs.writeTextDir "share/wayland-sessions/hyprland.desktop" ''
+    [Desktop Entry]
+    Name=Hyprland
+    Comment=Verborgen: start Hyprland zonder uwsm
+    Exec=false
+    Type=Application
+    Hidden=true
+    NoDisplay=true
+  '';
+in
 {
   # ===== GNOME Desktop Environment =====
   services.xserver.enable = true;
@@ -28,7 +43,9 @@
     enable = true;
     settings = {
       default_session = {
-        command = "${pkgs.tuigreet}/bin/tuigreet --time --remember --remember-session --sessions /etc/wayland-sessions:/run/current-system/sw/share/wayland-sessions --xsessions /run/current-system/sw/share/xsessions";
+        # Alleen /etc/wayland-sessions (hyprland-uwsm-stable.desktop): de pakketmap bevat ook
+        # hyprland.desktop zonder uwsm. Zie openspec change lobos-login-greeter (D2).
+        command = "${pkgs.tuigreet}/bin/tuigreet --time --remember --remember-session --sessions /etc/wayland-sessions --xsessions /run/current-system/sw/share/xsessions";
         user = "greeter";
       };
     };

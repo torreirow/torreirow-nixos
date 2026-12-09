@@ -15,6 +15,15 @@
     fprintAuth = false;
   };
 
+  # Inloggen alleen met wachtwoord: een vingerafdruk levert geen wachtwoord, waardoor
+  # pam_gnome_keyring de login-keyring niet kan openen (tientallen "Unlock keyring"-prompts).
+  # Op `login` en niet op `greetd`: de greetd-stack is alleen `auth substack login`, pam_fprintd
+  # zit dus in `login` (dat ook de TTY-login is). Vinger blijft werken in hyprlock.
+  # Zie openspec change lobos-login-greeter (D1).
+  security.pam.services.login = {
+    fprintAuth = false;
+  };
+
   xdg.portal = {
     extraPortals = [ pkgs.xdg-desktop-portal-hyprland pkgs.xdg-desktop-portal-gtk ];
     config = {
