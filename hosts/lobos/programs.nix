@@ -88,7 +88,7 @@ environment.systemPackages = with pkgs; [
     #bluez
     #cooklang
     #flameshot
-    openai
+    # openai: verwijderd — upstream schrapte de legacy CLI in v2.35.0 (nixpkgs 26.11)
     openshot-qt
     unstable.lynis
     fastfetch
@@ -133,8 +133,8 @@ environment.systemPackages = with pkgs; [
     gnome-music
     gnupg
     go
-    simple-mtpfs
-    mtpfs
+    # simple-mtpfs: verwijderd in nixpkgs 26.11 (unmaintained); go-mtpfs blijft
+    # mtpfs: verwijderd in nixpkgs 26.11 (unmaintained, fuse2)
     libmtp
     granted
     gum
@@ -177,7 +177,7 @@ environment.systemPackages = with pkgs; [
     scrot
     seahorse
     signal-desktop
-    silver-searcher
+    silver-searcher-ng   # fork van silver-searcher (verwijderd in 26.11), levert nog steeds `ag`
     slack
     smplayer
     smug

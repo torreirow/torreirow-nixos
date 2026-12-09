@@ -146,7 +146,6 @@ in
         extraDomainNames = [ "dutchyland.net" ];
         group = "nginx";
         dnsResolver = "1.1.1.1:53";
-        dnsPropagationCheck = true;
       };
     })
 
