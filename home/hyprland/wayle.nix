@@ -153,7 +153,7 @@ in
     monitor = "*"
     left = ["dashboard", "hyprland-workspaces", "window-title"]
     center = ["clock", "weather"]
-    right = ["custom-clipboard", "custom-planify", "media", "volume", "battery", "notifications", "systray"]
+    right = ["custom-clipboard", "custom-planify", "media", "bluetooth", "volume", "battery", "notifications", "systray"]
 
     [modules.dashboard]
     dropdown-lock-command = "loginctl lock-session"
