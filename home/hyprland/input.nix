@@ -2,7 +2,7 @@
 
 {
   wayland.windowManager.hyprland.settings = {
-    input = lib.mkDefault {
+    config.input = lib.mkDefault {
       kb_layout = "us";
       kb_variant = "intl";
       follow_mouse = 1;

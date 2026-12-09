@@ -4,7 +4,6 @@
   inputs = {
     agenix.url = "github:ryantm/agenix";
     nixpkgs.url = "github:NixOs/nixpkgs/nixos-26.11";
-    nixpkgs-2605.url = "github:NixOs/nixpkgs/nixos-26.05";
     nixpkgs-2511.url = "github:NixOS/nixpkgs/nixos-25.11";
     nixpkgs-luca.url = "github:Caspersonn/nixpkgs";
     nixpkgs-2505.url = "github:NixOS/nixpkgs/nixos-25.05";
@@ -60,7 +59,7 @@
 
 
 
-  outputs = inputs@{ self, nixpkgs, unstable, home-manager, agenix, nixvim, bmc, homeage, dirty-repo-scanner, race, brigit, jsonify-aws-dotfiles, nixpkgs-2505, nixpkgs-2511, nixpkgs-2605, nixpkgs-luca, openspec, teejay, parsh, specgetty, soltty, ragenx, rme, walker, solidtime-waybar, hyprquickframe, rbw, linny-web, linny-mcp, dindoa, huphop, lif, wayle-src}:
+  outputs = inputs@{ self, nixpkgs, unstable, home-manager, agenix, nixvim, bmc, homeage, dirty-repo-scanner, race, brigit, jsonify-aws-dotfiles, nixpkgs-2505, nixpkgs-2511, nixpkgs-luca, openspec, teejay, parsh, specgetty, soltty, ragenx, rme, walker, solidtime-waybar, hyprquickframe, rbw, linny-web, linny-mcp, dindoa, huphop, lif, wayle-src}:
   let 
     system = "x86_64-linux";
     extraPkgs= { pkgs, ...}: {
@@ -133,7 +132,6 @@
             })
           ];
           _module.args.unstable = import unstable { inherit system; config.allowUnfree = true; };
-          _module.args.pkgs-2605 = import nixpkgs-2605 { inherit system; config.allowUnfree = true; };
           _module.args.pkgs-2511 = import nixpkgs-2511 { inherit system; config.allowUnfree = true; };
           _module.args.pkgs-luca = import nixpkgs-luca { inherit system; config.allowUnfree = true; };
           _module.args.agenix = inputs.agenix.packages.${system}.default;
