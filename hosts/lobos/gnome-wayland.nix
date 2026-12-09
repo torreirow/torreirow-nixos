@@ -6,46 +6,76 @@
 let
   # Schaduwt de `hyprland.desktop` van het Hyprland-pakket (start-hyprland, GEEN uwsm) voor de greeter:
   # zonder uwsm start xdg-desktop-autostart.target niet (geen nm-applet/blueman in de tray).
-  # Staat vooraan in XDG_DATA_DIRS van de greeter; Hidden/NoDisplay laat de sessie wegvallen.
-  # Zie openspec change lobos-login-greeter (D2).
-  greeterSessions = pkgs.writeTextDir "share/wayland-sessions/hyprland.desktop" ''
+  # Ook `gnome.desktop` (GNOME staat nog aan, maar hoort niet in de greeter): alleen Hyprland via uwsm.
+  # Staat vooraan in XDG_DATA_DIRS van de greeter; Hidden/NoDisplay laat de sessie wegvallen (ReGreet:
+  # eerste map wint, verborgen naam wordt overgeslagen, src/sysutil.rs). Zie openspec change
+  # lobos-login-greeter (D2).
+  # Ook X11-sessies (`xsessions/`): ReGreet ziet via de geërfde XDG_DATA_DIRS (pam_env) ook
+  # /run/current-system/sw/share/xsessions, met awesome.desktop.
+  hiddenSession = path: pkgs.writeTextDir "share/${path}.desktop" ''
     [Desktop Entry]
-    Name=Hyprland
-    Comment=Verborgen: start Hyprland zonder uwsm
+    Name=${baseNameOf path}
+    Comment=Verborgen in de greeter (alleen Hyprland via uwsm)
     Exec=false
     Type=Application
     Hidden=true
     NoDisplay=true
+  '';
+  greeterSessions = pkgs.symlinkJoin {
+    name = "greeter-sessions";
+    paths = map hiddenSession [ "wayland-sessions/hyprland" "wayland-sessions/gnome" "xsessions/awesome" ];
+  };
+  # Draait binnen cage: met een extern scherm erbij eDP-1 uitzetten, zodat ReGreet niet over
+  # twee schermen spant. Mislukt wlr-randr, dan start ReGreet gewoon (liever lelijk dan geen login).
+  regreetOneScreen = pkgs.writeShellScript "regreet-one-screen" ''
+    outputs=$(${lib.getExe pkgs.wlr-randr} --json 2>/dev/null \
+      | ${lib.getExe pkgs.jq} -r '.[] | select(.enabled) | .name' 2>/dev/null || true)
+    if [ "$(printf '%s\n' "$outputs" | ${pkgs.gnugrep}/bin/grep -c .)" -gt 1 ] \
+        && printf '%s\n' "$outputs" | ${pkgs.gnugrep}/bin/grep -qx eDP-1; then
+      ${lib.getExe pkgs.wlr-randr} --output eDP-1 --off || true
+    fi
+    exec ${lib.getExe config.services.displayManager.regreet.package}
   '';
 in
 {
   # ===== GNOME Desktop Environment =====
   services.xserver.enable = true;
   services.desktopManager.gnome.enable = true;
-  # Stabiele session file voor Hyprland+UWSM: gebruikt /run/current-system/sw/bin/uwsm
-  # (altijd symlink naar huidige versie) i.p.v. een nix store hash die na updates stale wordt.
-  # tuigreet --remember-session slaat het Exec= commando op; met een stabiel pad werkt dit
-  # ook na nixpkgs updates zonder handmatige tussenkomst.
-  environment.etc."wayland-sessions/hyprland-uwsm-stable.desktop" = {
+  # ===== Login: ReGreet (grafisch) via greetd =====
+  # Zie docs/login-greeter.md en openspec change lobos-login-greeter (D2/D3).
+  services.displayManager.regreet = {
+    enable = true;
+    # cage spant (-m extend) één canvas over alle schermen, waardoor ReGreet midden op de naad
+    # tussen laptop en extern scherm valt. `-m last` toonde wel alleen het externe scherm, maar
+    # ReGreet reageerde dan niet meer op muis/toetsenbord. Daarom extend houden en eDP-1 in
+    # regreet-session via wlr-randr uitzetten zodra er een extern scherm is (zie hieronder).
+    cageArgs = [ "-s" "-d" ];
+    theme.name = "Adwaita";  # GTK4/libadwaita; donker via application_prefer_dark_theme
+    iconTheme = { package = pkgs.papirus-icon-theme; name = "Papirus-Dark"; };
+    cursorTheme = { package = pkgs.adwaita-icon-theme; name = "Adwaita"; };
+    settings = {
+      GTK.application_prefer_dark_theme = true;
+      background = { path = "/var/lib/regreet/background.jpg"; fit = "Cover"; };
+      appearance.greeting_msg = "Welkom op lobos";
+    };
+  };
+  # Zelfde achtergrond als hyprpaper. Staat in ~ (onleesbaar voor de greeter-user en buiten de
+  # flake), dus bij het opstarten kopiëren naar de state-map van ReGreet.
+  systemd.tmpfiles.settings."11-regreet-background"."/var/lib/regreet/background.jpg".C = {
+    argument = "/home/wtoorren/Pictures/_backgrounds/bg-christ-splash.jpg";
     mode = "0644";
-    text = ''
-      [Desktop Entry]
-      Name=Hyprland (UWSM)
-      Comment=An intelligent dynamic tiling Wayland compositor
-      Exec=/run/current-system/sw/bin/uwsm start -e -D Hyprland hyprland.desktop
-      TryExec=/run/current-system/sw/bin/uwsm
-      DesktopNames=Hyprland
-      Type=Application
-    '';
   };
 
   services.greetd = {
     enable = true;
     settings = {
       default_session = {
-        # Alleen /etc/wayland-sessions (hyprland-uwsm-stable.desktop): de pakketmap bevat ook
-        # hyprland.desktop zonder uwsm. Zie openspec change lobos-login-greeter (D2).
-        command = "${pkgs.tuigreet}/bin/tuigreet --time --remember --remember-session --sessions /etc/wayland-sessions --xsessions /run/current-system/sw/share/xsessions";
+        # greeterSessions vooraan: verbergt hyprland.desktop (zonder uwsm), zodat alleen
+        # "Hyprland (uwsm-managed)" overblijft. Overschrijft de mkDefault-command van displayManager.regreet.
+        command = "${pkgs.writeShellScript "regreet-session" ''
+          export XDG_DATA_DIRS="${greeterSessions}/share:${config.services.displayManager.sessionData.desktops}/share''${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
+          exec ${pkgs.dbus}/bin/dbus-run-session ${lib.getExe pkgs.cage} ${lib.escapeShellArgs config.services.displayManager.regreet.cageArgs} -- ${regreetOneScreen}
+        ''}";
         user = "greeter";
       };
     };
