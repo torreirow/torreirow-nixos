@@ -1,6 +1,8 @@
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 
 let
+  h = import ./lib.nix { inherit lib; };
+  hypr-lua = "${import ./hypr-lua.nix { inherit pkgs; }}/bin/hypr-lua";
   laptopMonitor = import ./laptop-monitor.nix;
 
   planify-badge = pkgs.writeShellScript "planify-badge" ''
@@ -46,12 +48,12 @@ let
       # laptop), dan zet Hyprland alle workspaces zelf op dat ene scherm.
       if [ -n "$extern" ] && [ "$laptop_active" = true ]; then
         for ws in 1 4 6 8 10; do
-          ${pkgs.hyprland}/bin/hyprctl dispatch wsbind "$ws" "$extern" >/dev/null
-          ${pkgs.hyprland}/bin/hyprctl dispatch moveworkspacetomonitor "$ws" "$extern" >/dev/null
+          ${hypr-lua} eval "hl.workspace_rule({ workspace = \"$ws\", monitor = \"$extern\" })"
+          ${hypr-lua} dispatch "hl.dsp.workspace.move({ workspace = \"$ws\", monitor = \"$extern\" })"
         done
         for ws in 3 5 7 9; do
-          ${pkgs.hyprland}/bin/hyprctl dispatch wsbind "$ws" "eDP-1" >/dev/null
-          ${pkgs.hyprland}/bin/hyprctl dispatch moveworkspacetomonitor "$ws" "eDP-1" >/dev/null
+          ${hypr-lua} eval "hl.workspace_rule({ workspace = \"$ws\", monitor = \"eDP-1\" })"
+          ${hypr-lua} dispatch "hl.dsp.workspace.move({ workspace = \"$ws\", monitor = \"eDP-1\" })"
         done
       fi
     }
@@ -63,7 +65,7 @@ let
       real_active=$(${pkgs.hyprland}/bin/hyprctl monitors -j 2>/dev/null \
         | ${pkgs.jq}/bin/jq -r '[.[] | select(.name | test("^(HEADLESS|FALLBACK)") | not)] | length')
       if [ "''${real_active:-0}" = 0 ]; then
-        ${pkgs.hyprland}/bin/hyprctl keyword monitor "${laptopMonitor}" >/dev/null
+        ${hypr-lua} eval '${h.monitorEval laptopMonitor}'
       fi
     }
 
