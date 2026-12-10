@@ -80,7 +80,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   wp-config, die de bestaande jails misten: die kregen een 302 naar Authelia of de
   Anubis-challenge met 200, en `nginx-scanner` matchte alleen 400/401/403/404.
   - Nieuwe jail `anubis-honeypot`: één hit op de link in Anubis'
-    `<script type="ignore">`-blok is genoeg voor een week ban.
+    `<script type="ignore">`-blok is genoeg voor een week ban. Zoekmachines zijn bewust
+    **niet** uitgezonderd: ook Googlebot en bingbot volgen die link en worden geband.
   - `nginx-scanner` matcht nu ook status 444 en elk dotfile-pad behalve
     `/.well-known/` en `/.within.website/`.
   - Sites antwoorden met 444 in plaats van 404 op dotfiles en scannerpaden

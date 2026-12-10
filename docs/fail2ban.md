@@ -53,7 +53,10 @@ die probes niet: ze kregen een **302** naar Authelia (of de Anubis-challenge met
 
 - **`anubis-honeypot`:** elke hit op `/.within.website/x/cmd/anubis/api/honeypot/` is
   `maxretry = 1` → 1 week ban. Anubis zet die link in een `<script type="ignore">`-blok; een
-  browser parseert dat nooit, een HTML-parser volgt hem wel. Nul valse positieven verwacht.
+  browser parseert dat nooit, een HTML-parser volgt hem wel. **Ook zoekmachines zijn niet
+  uitgezonderd:** evergreen Googlebot/bingbot voeren JavaScript uit en volgen de link, dus die
+  belanden in dezelfde ban. Gevolg: de sites verdwijnen op termijn uit de index. Wil je dat
+  niet, zet dan een `ignoreregex` op de crawler-UA's (bewust niet gedaan).
 - **`nginx-scanner` uitgebreid:** matcht nu ook status **444** en elk dotfile-pad behalve
   `/.well-known/` en `/.within.website/` (Anubis zelf).
 - **nginx geeft 444 i.p.v. 404** op dotfiles en bekende scannerpaden

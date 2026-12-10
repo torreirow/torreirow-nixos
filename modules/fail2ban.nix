@@ -89,6 +89,9 @@
         filter.Definition = {
           failregex = ''
             ^<HOST> - - \[[^\]]*\] "GET [^"]*/\.within\.website/x/cmd/anubis/api/honeypot/[^"]*"'';
+          # Bewust géén uitzondering voor zoekmachines: ook Googlebot/bingbot
+          # volgen de honeypot-link en worden dus geband. Gevolg: de sites
+          # verdwijnen op termijn uit de index.
           ignoreregex = "";
         };
         settings = {
