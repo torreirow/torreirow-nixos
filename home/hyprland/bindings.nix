@@ -1,17 +1,24 @@
-{ pkgs, hyprquickframe-input, ... }:
+{ pkgs, lib, hyprquickframe-input, ... }:
 
 let
+  h = import ./lib.nix { inherit lib; };
+  hypr-lua = import ./hypr-lua.nix { inherit pkgs; };
+
+  terminal = "uwsm app -- alacritty";
+  browser = "uwsm app -- firefox";
+
   laptopMonitor = import ./laptop-monitor.nix;
 
   externalMonitors = pkgs.writeText "hyprland-external-monitors.json"
     (builtins.toJSON (import ./external-monitors.nix));
 
   # Schermstand-menu (SUPER+SHIFT+P): uitgebreid / klonen / alleen extern / alleen laptop.
-  # Runtime via hyprctl keyword; niet onthouden (reload = weer uitgebreid). Eerst het scherm áán dat
+  # Runtime via `hyprctl eval 'hl.monitor({…})'` (Hyprland ≥ 0.57 kent geen `keyword` meer);
+  # niet onthouden (reload = weer uitgebreid). Eerst het scherm áán dat
   # blijft, dan pas het andere uit, zodat er nooit een moment zonder actieve output is.
   display-mode = pkgs.writeShellApplication {
     name = "hyprland-display-mode";
-    runtimeInputs = [ pkgs.hyprland pkgs.jq pkgs.fuzzel pkgs.libnotify pkgs.coreutils ];
+    runtimeInputs = [ pkgs.hyprland hypr-lua pkgs.jq pkgs.fuzzel pkgs.libnotify pkgs.coreutils ];
     text = ''
       monitors_all=$(hyprctl monitors all -j)
       ext=$(echo "$monitors_all" \
@@ -22,12 +29,14 @@ let
         exit 0
       fi
 
-      # Regel voor het externe scherm: eigen mode/schaal als het een bekend scherm is (EDID-beschrijving),
-      # anders preferred met schaal 1. Gelijk aan de regels in default.nix.
+      # Velden van hl.monitor voor het externe scherm: eigen mode/schaal als het een bekend scherm is
+      # (EDID-beschrijving), anders preferred met schaal 1. Gelijk aan de regels in default.nix.
+      # Zonder accolades, zodat "Klonen" er nog `mirror = …` achter kan zetten.
       desc=$(echo "$monitors_all" | jq -r --arg n "$ext" '.[] | select(.name == $n) | .description')
-      ext_rule=$(jq -r --arg d "$desc" --arg n "$ext" \
+      ext_fields=$(jq -r --arg d "$desc" --arg n "$ext" \
         '(map(select(.desc == $d)) | .[0]) as $m
-         | if $m then "\($n),\($m.mode),auto,\($m.scale)" else "\($n),preferred,auto,1" end' \
+         | if $m then "output = \"\($n)\", mode = \"\($m.mode)\", position = \"auto\", scale = \($m.scale)"
+           else "output = \"\($n)\", mode = \"preferred\", position = \"auto\", scale = 1" end' \
         ${externalMonitors})
 
       # Menu op elk actief, niet-gemirrord scherm. fuzzel neemt een lock per Wayland-sessie
@@ -54,20 +63,20 @@ let
 
       case "$choice" in
         *Uitgebreid)
-          hyprctl keyword monitor "${laptopMonitor}"
-          hyprctl keyword monitor "$ext_rule"
+          hypr-lua eval '${h.monitorEval laptopMonitor}'
+          hypr-lua eval "hl.monitor({ $ext_fields })"
           ;;
         *Klonen)
-          hyprctl keyword monitor "${laptopMonitor}"
-          hyprctl keyword monitor "$ext_rule,mirror,eDP-1"
+          hypr-lua eval '${h.monitorEval laptopMonitor}'
+          hypr-lua eval "hl.monitor({ $ext_fields, mirror = \"eDP-1\" })"
           ;;
         *"Alleen extern")
-          hyprctl keyword monitor "$ext_rule"
-          hyprctl keyword monitor "eDP-1,disable"
+          hypr-lua eval "hl.monitor({ $ext_fields })"
+          hypr-lua eval 'hl.monitor({ output = "eDP-1", disabled = true })'
           ;;
         *"Alleen laptop")
-          hyprctl keyword monitor "${laptopMonitor}"
-          hyprctl keyword monitor "$ext,disable"
+          hypr-lua eval '${h.monitorEval laptopMonitor}'
+          hypr-lua eval "hl.monitor({ output = \"$ext\", disabled = true })"
           ;;
         *) exit 0 ;;
       esac
@@ -75,13 +84,13 @@ let
   };
 
   smart-close = pkgs.writeShellScript "smart-close" ''
-    class=$(hyprctl activewindow -j | ${pkgs.jq}/bin/jq -r '.class // ""')
+    class=$(${pkgs.hyprland}/bin/hyprctl activewindow -j | ${pkgs.jq}/bin/jq -r '.class // ""')
     case "$class" in
       Spotify|spotify)
-        hyprctl dispatch movetoworkspacesilent special:spotify,class:$class
+        ${hypr-lua}/bin/hypr-lua dispatch "hl.dsp.window.move({ workspace = \"special:spotify\", follow = false, window = \"class:$class\" })"
         ;;
       *)
-        hyprctl dispatch killactive
+        ${hypr-lua}/bin/hypr-lua dispatch 'hl.dsp.window.close()'
         ;;
     esac
   '';
@@ -168,123 +177,99 @@ let
 in
 
 {
-  wayland.windowManager.hyprland.settings = {
-    bind = [
+  wayland.windowManager.hyprland.settings.bind =
+    let
+      inherit (h) bind exec;
+      dirs = { left = "left"; right = "right"; up = "up"; down = "down"; };
+      # Super+1…9,0 → workspace 1…10
+      wsKeys = map (n: { key = toString (lib.mod n 10); inherit n; }) (lib.range 1 10);
+    in
+    [
       # Losse Super niet doorgeven aan apps. Mono (Subtitle Edit) vertaalt Super_L naar Keys.None, en
       # dat matcht elke lege SE-sneltoets: met de waveform open splitste Super de geselecteerde regel.
       # Combinaties (SUPER+x) blijven werken; de modifier-stand houdt Hyprland zelf bij.
-      "SUPER, Super_L, exec, true"
-      "SUPER, Super_R, exec, true"
+      (bind "SUPER + Super_L" (exec "true"))
+      (bind "SUPER + Super_R" (exec "true"))
 
-      "SUPER, Return, exec, $terminal"
-      "SUPER, E, exec, uwsm app -- nautilus"
-      "SUPER, B, exec, $browser"
+      (bind "SUPER + Return" (exec terminal))
+      (bind "SUPER + E" (exec "uwsm app -- nautilus"))
+      (bind "SUPER + B" (exec browser))
 
-      "SUPER, SPACE, exec, uwsm app -- walker"
-      "SUPER, Q, exec, ${smart-close}"
-      "SUPER, Backspace, exec, ${smart-close}"
-      "SUPER SHIFT, Q, togglespecialworkspace, spotify"
+      (bind "SUPER + SPACE" (exec "uwsm app -- walker"))
+      (bind "SUPER + Q" (exec "${smart-close}"))
+      (bind "SUPER + Backspace" (exec "${smart-close}"))
+      (bind "SUPER + SHIFT + Q" ''hl.dsp.workspace.toggle_special("spotify")'')
 
-      "SUPER, L, exec, hyprlock"
-      "SUPER SHIFT, L, exec, hyprlock & disown && systemctl suspend"
-      "SUPER SHIFT, ESCAPE, exit,"
+      (bind "SUPER + L" (exec "hyprlock"))
+      (bind "SUPER + SHIFT + L" (exec "hyprlock & disown && systemctl suspend"))
+      (bind "SUPER + SHIFT + ESCAPE" "hl.dsp.exit()")
 
-      "SUPER, J, layoutmsg, togglesplit"
-      "SUPER, P, pseudo,"
-      "SUPER SHIFT, P, exec, ${display-mode}/bin/hyprland-display-mode"
-      "SUPER, V, togglefloating,"
-      "SUPER, G, togglegroup,"
-      "SUPER, Tab, changegroupactive, f"
-      "SUPER SHIFT, Tab, changegroupactive, b"
-      "SUPER, F, fullscreen,"
-      "SUPER, M, fullscreen, 1"
+      (bind "SUPER + J" ''hl.dsp.layout("togglesplit")'')
+      (bind "SUPER + P" "hl.dsp.window.pseudo()")
+      (bind "SUPER + SHIFT + P" (exec "${display-mode}/bin/hyprland-display-mode"))
+      (bind "SUPER + V" ''hl.dsp.window.float({ action = "toggle" })'')
+      (bind "SUPER + G" "hl.dsp.group.toggle()")
+      (bind "SUPER + Tab" "hl.dsp.group.next()")
+      (bind "SUPER + SHIFT + Tab" "hl.dsp.group.prev()")
+      (bind "SUPER + F" "hl.dsp.window.fullscreen()")
+      (bind "SUPER + M" ''hl.dsp.window.fullscreen({ mode = "maximized" })'')
+    ]
+    ++ lib.mapAttrsToList (key: d: bind "SUPER + ${key}" ''hl.dsp.focus({ direction = "${d}" })'') dirs
+    ++ map (w: bind "SUPER + ${w.key}" "hl.dsp.focus({ workspace = ${toString w.n} })") wsKeys
+    ++ [
+      (bind "SUPER + comma" ''hl.dsp.focus({ workspace = "-1" })'')
+      (bind "SUPER + period" ''hl.dsp.focus({ workspace = "+1" })'')
+    ]
+    ++ map (w: bind "SUPER + SHIFT + ${w.key}" "hl.dsp.window.move({ workspace = ${toString w.n} })") wsKeys
+    ++ lib.mapAttrsToList (key: d: bind "SUPER + SHIFT + ${key}" ''hl.dsp.window.swap({ direction = "${d}" })'') dirs
+    ++ [
+      (bind "SUPER + ALT + right" ''hl.dsp.window.move({ monitor = "+1" })'')
+      (bind "SUPER + ALT + left" ''hl.dsp.window.move({ monitor = "-1" })'')
 
-      "SUPER, left, movefocus, l"
-      "SUPER, right, movefocus, r"
-      "SUPER, up, movefocus, u"
-      "SUPER, down, movefocus, d"
+      (bind "SUPER + minus" "hl.dsp.window.resize({ x = -100, y = 0, relative = true })")
+      (bind "SUPER + equal" "hl.dsp.window.resize({ x = 100, y = 0, relative = true })")
+      (bind "SUPER + SHIFT + minus" "hl.dsp.window.resize({ x = 0, y = -100, relative = true })")
+      (bind "SUPER + SHIFT + equal" "hl.dsp.window.resize({ x = 0, y = 100, relative = true })")
 
-      "SUPER, 1, workspace, 1"
-      "SUPER, 2, workspace, 2"
-      "SUPER, 3, workspace, 3"
-      "SUPER, 4, workspace, 4"
-      "SUPER, 5, workspace, 5"
-      "SUPER, 6, workspace, 6"
-      "SUPER, 7, workspace, 7"
-      "SUPER, 8, workspace, 8"
-      "SUPER, 9, workspace, 9"
-      "SUPER, 0, workspace, 10"
+      (bind "SUPER + mouse_down" ''hl.dsp.focus({ workspace = "e+1" })'')
+      (bind "SUPER + mouse_up" ''hl.dsp.focus({ workspace = "e-1" })'')
 
-      "SUPER, comma, workspace, -1"
-      "SUPER, period, workspace, +1"
+      (bind "SUPER + S" ''hl.dsp.workspace.toggle_special("magic")'')
+      (bind "SUPER + CTRL + S" ''hl.dsp.window.move({ workspace = "special:magic" })'')
 
-      "SUPER SHIFT, 1, movetoworkspace, 1"
-      "SUPER SHIFT, 2, movetoworkspace, 2"
-      "SUPER SHIFT, 3, movetoworkspace, 3"
-      "SUPER SHIFT, 4, movetoworkspace, 4"
-      "SUPER SHIFT, 5, movetoworkspace, 5"
-      "SUPER SHIFT, 6, movetoworkspace, 6"
-      "SUPER SHIFT, 7, movetoworkspace, 7"
-      "SUPER SHIFT, 8, movetoworkspace, 8"
-      "SUPER SHIFT, 9, movetoworkspace, 9"
-      "SUPER SHIFT, 0, movetoworkspace, 10"
+      (bind "SUPER + SHIFT + S" (exec "env HQF_ACTION=temp ${hqf}/bin/hyprquickframe"))
+      (bind "SUPER + SHIFT + W" (exec "env HQF_MODE=window ${hqf}/bin/hyprquickframe"))
+      (bind "SUPER + SHIFT + C" (exec "${hqf}/bin/hyprquickframe"))
 
-      "SUPER SHIFT, left, swapwindow, l"
-      "SUPER SHIFT, right, swapwindow, r"
-      "SUPER SHIFT, up, swapwindow, u"
-      "SUPER SHIFT, down, swapwindow, d"
+      (bind "SUPER + PRINT" (exec "hyprpicker -a"))
 
-      "SUPER ALT, right, movewindow, mon:+1"
-      "SUPER ALT, left, movewindow, mon:-1"
+      (bind "CTRL + SUPER + C" (exec "cliphist list | fuzzel --dmenu | cliphist decode | wl-copy"))
+      (bind "CTRL + SUPER + N" (exec "alacritty --title nmtui -e nmtui"))
 
-      "SUPER, minus, resizeactive, -100 0"
-      "SUPER, equal, resizeactive, 100 0"
-      "SUPER SHIFT, minus, resizeactive, 0 -100"
-      "SUPER SHIFT, equal, resizeactive, 0 100"
+      (bind "ALT + Tab" (exec "uwsm app -- walker -m windows"))
 
-      "SUPER, mouse_down, workspace, e+1"
-      "SUPER, mouse_up, workspace, e-1"
+      (bind "SUPER + SHIFT + K" (exec "${shortcuts-popup}"))
 
-      "SUPER, S, togglespecialworkspace, magic"
-      "SUPER CTRL, S, movetoworkspace, special:magic"
+      (bind "SUPER + CTRL + SHIFT + equal" (exec "${font-scale} up"))
+      (bind "SUPER + CTRL + SHIFT + minus" (exec "${font-scale} down"))
+      (bind "SUPER + CTRL + SHIFT + 0" (exec "${font-scale} reset"))
 
-      "SUPER SHIFT, S, exec, env HQF_ACTION=temp ${hqf}/bin/hyprquickframe"
-      "SUPER SHIFT, W, exec, env HQF_MODE=window ${hqf}/bin/hyprquickframe"
-      "SUPER SHIFT, C, exec, ${hqf}/bin/hyprquickframe"
+      # was bindm
+      (h.bindm "SUPER + mouse:272" "hl.dsp.window.drag()")
+      (h.bindm "SUPER + mouse:273" "hl.dsp.window.resize()")
 
-      "SUPER, PRINT, exec, hyprpicker -a"
+      # was bindel (ook bij vergrendeld scherm, herhalend)
+      (h.bindel "XF86AudioRaiseVolume" (exec "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"))
+      (h.bindel "XF86AudioLowerVolume" (exec "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"))
+      (h.bindel "XF86AudioMute" (exec "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"))
+      (h.bindel "XF86AudioMicMute" (exec "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"))
+      (h.bindel "XF86MonBrightnessUp" (exec "brightnessctl -e4 -n2 set 5%+"))
+      (h.bindel "XF86MonBrightnessDown" (exec "brightnessctl -e4 -n2 set 5%-"))
 
-      "CTRL SUPER, C, exec, cliphist list | fuzzel --dmenu | cliphist decode | wl-copy"
-      "CTRL SUPER, N, exec, alacritty --title nmtui -e nmtui"
-
-      "ALT, Tab, exec, uwsm app -- walker -m windows"
-
-      "SUPER SHIFT, K, exec, ${shortcuts-popup}"
-
-      "SUPER CTRL SHIFT, equal, exec, ${font-scale} up"
-      "SUPER CTRL SHIFT, minus, exec, ${font-scale} down"
-      "SUPER CTRL SHIFT, 0,     exec, ${font-scale} reset"
+      # was bindl (ook bij vergrendeld scherm)
+      (h.bindl "XF86AudioNext" (exec "playerctl next"))
+      (h.bindl "XF86AudioPause" (exec "playerctl play-pause"))
+      (h.bindl "XF86AudioPlay" (exec "playerctl play-pause"))
+      (h.bindl "XF86AudioPrev" (exec "playerctl previous"))
     ];
-
-    bindm = [
-      "SUPER, mouse:272, movewindow"
-      "SUPER, mouse:273, resizewindow"
-    ];
-
-    bindel = [
-      ",XF86AudioRaiseVolume, exec, wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"
-      ",XF86AudioLowerVolume, exec, wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"
-      ",XF86AudioMute, exec, wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
-      ",XF86AudioMicMute, exec, wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"
-      ",XF86MonBrightnessUp, exec, brightnessctl -e4 -n2 set 5%+"
-      ",XF86MonBrightnessDown, exec, brightnessctl -e4 -n2 set 5%-"
-    ];
-
-    bindl = [
-      ", XF86AudioNext, exec, playerctl next"
-      ", XF86AudioPause, exec, playerctl play-pause"
-      ", XF86AudioPlay, exec, playerctl play-pause"
-      ", XF86AudioPrev, exec, playerctl previous"
-    ];
-  };
 }

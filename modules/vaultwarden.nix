@@ -13,6 +13,7 @@
         TZ = "Europe/Amsterdam";
         SIGNUPS_ALLOWED = "false";
         INVITATIONS_ALLOWED = "true";
+        EXPERIMENTAL_CLIENT_FEATURE_FLAGS = "ssh-agent-v2";
       };
       volumes = [
         "/var/lib/vaultwarden:/data"

@@ -1,7 +1,7 @@
 { pkgs, lib, config, ... }:
 
 let
-  wallpaper = "${config.home.homeDirectory}/Pictures/_backgrounds/bg-christ-splash.jpg";
+  h = import ./lib.nix { inherit lib; };
 in
 
   {
@@ -23,53 +23,88 @@ in
 
     wayland.windowManager.hyprland = {
       enable = true;
-      configType = "hyprlang";
+      # Hyprland ≥ 0.57 leest alleen nog hyprland.lua. Helpers en mapping: ./lib.nix en
+      # openspec/changes/hyprland-lua-config/design.md.
+      configType = "lua";
+
+      # Sessie loopt via uwsm (hosts/lobos/hyprland.nix, withUWSM): uwsm exporteert de omgeving en beheert
+      # graphical-session.target, waar alle sessiediensten (wayle, hypridle, …) aan hangen.
+      # De HM-integratie zou bij start `systemctl --user stop/start hyprland-session.target` doen; met de
+      # Lua-config (hl.on "hyprland.start") breekt dat de uwsm-sessie: Hyprland stopt na ±2 s
+      # (2026-12-09, zowel 0.55 als 0.57). uwsm raadt deze integratie ook af.
+      systemd.enable = false;
 
       settings = {
-        "$terminal" = "uwsm app -- alacritty";
-        "$browser" = "uwsm app -- firefox";
+        monitor =
+          map h.monitor ([ (import ./laptop-monitor.nix) ]
+            ++ map (m: { output = "desc:${m.desc}"; inherit (m) mode scale; }) (import ./external-monitors.nix)
+            # Vangregel voor onbekende externe schermen (poort maakt niet uit: HDMI, DP, DisplayLink).
+            ++ [ { output = ""; mode = "preferred"; scale = 1; } ]);
 
-        monitor = [
-          (import ./laptop-monitor.nix)
-        ]
-        ++ map (m: "desc:${m.desc},${m.mode},auto,${toString m.scale}") (import ./external-monitors.nix)
-        # Vangregel voor onbekende externe schermen (poort maakt niet uit: HDMI, DP, DisplayLink).
-        ++ [ ",preferred,auto,1" ];
+        workspace_rule =
+          map (ws: { workspace = toString ws.n; persistent = true; } // removeAttrs ws [ "n" ]) [
+            { n = 1; default = true; }
+            { n = 2; monitor = "eDP-1"; default = true; }
+            { n = 3; monitor = "eDP-1"; }
+            { n = 4; }
+            { n = 5; monitor = "eDP-1"; }
+            { n = 6; }
+            { n = 7; monitor = "eDP-1"; }
+            { n = 8; }
+            { n = 9; }
+            { n = 10; }
+          ];
 
-        workspace = [
-          "1, default:true, persistent:true"
-          "2, monitor:eDP-1, default:true, persistent:true"
-          "3, monitor:eDP-1, persistent:true"
-          "4, persistent:true"
-          "5, monitor:eDP-1, persistent:true"
-          "6, persistent:true"
-          "7, monitor:eDP-1, persistent:true"
-          "8, persistent:true"
-          "9, persistent:true"
-          "10, persistent:true"
-        ];
-
-        misc = {
+        config.misc = {
           disable_hyprland_logo = true;
           disable_splash_rendering = true;
           disable_watchdog_warning = true;
         };
 
-        exec-once = [
-          "uwsm finalize HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY XDG_CURRENT_DESKTOP"
-          "hyprsunset"
-          "wl-clip-persist --clipboard regular"
-          # NB: autocutsel verwijderd - X11-clipboardtool onder XWayland die de
-          # Wayland->X11 clipboard-bridge verstoorde (gpaste-klasse probleem). Zie CLAUDE.md.
-          # cliphist is de ENIGE clipboard-history-manager: wayle's clipboard-dropdown
-          # leest hardcoded 'cliphist list'. clipse verwijderd (draaide dubbel -> races).
-          # -max-items begrenst de history (default is 750); wayle toont deze lijst.
-          "wl-paste --watch cliphist -max-items 200 store"
-          "elephant"
-          "sh -c 'until [ -S /run/user/1000/elephant/elephant.sock ]; do sleep 0.1; done; walker --gapplication-service'"
-        ];
+        # Was exec-once. HM zet zijn eigen systemd-activatie in een apart hyprland.start-handler.
+        on = {
+          _args = [
+            "hyprland.start"
+            (h.lua ''
+              function()
+              ${lib.concatMapStrings (cmd: "  hl.exec_cmd(${h.str cmd})\n") [
+                "uwsm finalize HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY XDG_CURRENT_DESKTOP"
+                "hyprsunset"
+                "wl-clip-persist --clipboard regular"
+                # NB: autocutsel verwijderd - X11-clipboardtool onder XWayland die de
+                # Wayland->X11 clipboard-bridge verstoorde (gpaste-klasse probleem). Zie CLAUDE.md.
+                # cliphist is de ENIGE clipboard-history-manager: wayle's clipboard-dropdown
+                # leest hardcoded 'cliphist list'. clipse verwijderd (draaide dubbel -> races).
+                # -max-items begrenst de history (default is 750); wayle toont deze lijst.
+                "wl-paste --watch cliphist -max-items 200 store"
+                "elephant"
+                "sh -c 'until [ -S /run/user/1000/elephant/elephant.sock ]; do sleep 0.1; done; walker --gapplication-service'"
+              ]}end'')
+          ];
+        };
       };
     };
+
+    # Validatie bij het bouwen: een ongeldige hyprland.lua laat de HM-build falen (in plaats van na het
+    # inloggen een kale/autogenerated config). Werkt zonder GPU/Wayland; alleen HOME en XDG_RUNTIME_DIR.
+    # NB: onbekende bind-opties ziet Hyprland niet; daarvoor de assert in ./lib.nix.
+    home.extraDependencies = [
+      (pkgs.runCommand "hyprland-lua-verified" { } ''
+        export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/run
+        mkdir -m 700 "$XDG_RUNTIME_DIR"
+        if ! ${config.wayland.windowManager.hyprland.finalPackage}/bin/Hyprland --verify-config \
+            -c ${config.xdg.configFile."hypr/hyprland.lua".source} > raw.log 2>&1; then
+          failed=1
+        fi
+        sed -e 's/\x1b\[[0-9;]*m//g' raw.log > log
+        if [ -n "''${failed:-}" ] || ! grep -qx "config ok" log; then
+          echo "hyprland.lua is ongeldig voor Hyprland ${config.wayland.windowManager.hyprland.finalPackage.version}:" >&2
+          sed -n '/Config parsing result/,$p' log >&2
+          exit 1
+        fi
+        touch $out
+      '')
+    ];
 
     gtk = {
       enable = true;
@@ -90,25 +125,13 @@ in
     };
 
     home.pointerCursor = {
+      enable = true;  # HM 26.11: niet meer impliciet via het definiëren van pointerCursor
       package = pkgs.adwaita-icon-theme;
       name = "Adwaita";
       size = 24;
       gtk.enable = true;
     };
 
-    services.hyprpaper = {
-      enable = true;
-      settings = {
-        preload = [ wallpaper ];
-      wallpaper = [
-            {
-              monitor = "";
-              path = wallpaper;
-              fit_mode = "cover";
-            }
-          ];
-    };        
-    
-    };
+    # Achtergrond: wayle roteert via awww (home/hyprland/wayle.nix, docs/wallpaper-rotatie.md).
 }
 

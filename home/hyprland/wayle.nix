@@ -1,6 +1,8 @@
-{ pkgs, ... }:
+{ pkgs, lib, config, ... }:
 
 let
+  h = import ./lib.nix { inherit lib; };
+  hypr-lua = "${import ./hypr-lua.nix { inherit pkgs; }}/bin/hypr-lua";
   laptopMonitor = import ./laptop-monitor.nix;
 
   planify-badge = pkgs.writeShellScript "planify-badge" ''
@@ -46,12 +48,12 @@ let
       # laptop), dan zet Hyprland alle workspaces zelf op dat ene scherm.
       if [ -n "$extern" ] && [ "$laptop_active" = true ]; then
         for ws in 1 4 6 8 10; do
-          ${pkgs.hyprland}/bin/hyprctl dispatch wsbind "$ws" "$extern" >/dev/null
-          ${pkgs.hyprland}/bin/hyprctl dispatch moveworkspacetomonitor "$ws" "$extern" >/dev/null
+          ${hypr-lua} eval "hl.workspace_rule({ workspace = \"$ws\", monitor = \"$extern\" })"
+          ${hypr-lua} dispatch "hl.dsp.workspace.move({ workspace = \"$ws\", monitor = \"$extern\" })"
         done
         for ws in 3 5 7 9; do
-          ${pkgs.hyprland}/bin/hyprctl dispatch wsbind "$ws" "eDP-1" >/dev/null
-          ${pkgs.hyprland}/bin/hyprctl dispatch moveworkspacetomonitor "$ws" "eDP-1" >/dev/null
+          ${hypr-lua} eval "hl.workspace_rule({ workspace = \"$ws\", monitor = \"eDP-1\" })"
+          ${hypr-lua} dispatch "hl.dsp.workspace.move({ workspace = \"$ws\", monitor = \"eDP-1\" })"
         done
       fi
     }
@@ -63,7 +65,7 @@ let
       real_active=$(${pkgs.hyprland}/bin/hyprctl monitors -j 2>/dev/null \
         | ${pkgs.jq}/bin/jq -r '[.[] | select(.name | test("^(HEADLESS|FALLBACK)") | not)] | length')
       if [ "''${real_active:-0}" = 0 ]; then
-        ${pkgs.hyprland}/bin/hyprctl keyword monitor "${laptopMonitor}" >/dev/null
+        ${hypr-lua} eval '${h.monitorEval laptopMonitor}'
       fi
     }
 
@@ -87,13 +89,40 @@ let
 in
 
 {
-  home.packages = [ pkgs.wayle ];
+  # awww: wayle's wallpaper-engine gebruikt awww zodra die in PATH staat (docs/wallpaper-rotatie.md).
+  home.packages = [ pkgs.wayle pkgs.awww ];
+
+  # Eigen unit, vóór wayle gestart. Liet je wayle de daemon zelf starten, dan paste wayle
+  # het eerste plaatje toe voordat de daemon klaar was (wayle-wallpaper 0.1.3 wacht daar niet) →
+  # zwart scherm tot de volgende wissel; en de daemon ging bij elke wayle-restart mee.
+  systemd.user.services.awww-daemon = {
+    Unit = {
+      Description = "awww wallpaper-daemon (aangestuurd door wayle)";
+      PartOf = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" ];
+    };
+    Service = {
+      ExecStart = "${pkgs.awww}/bin/awww-daemon";
+      # Pas "gestart" (en dus wayle pas starten, via After=) als de socket antwoordt; max ~5 s.
+      ExecStartPost = "${pkgs.writeShellScript "awww-wait-ready" ''
+        for _ in $(${pkgs.coreutils}/bin/seq 50); do
+          ${pkgs.awww}/bin/awww query >/dev/null 2>&1 && exit 0
+          ${pkgs.coreutils}/bin/sleep 0.1
+        done
+        echo "awww-daemon niet klaar na 5 s" >&2
+      ''}";
+      Restart = "on-failure";
+      RestartSec = 1;
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
 
   systemd.user.services.wayle = {
     Unit = {
       Description = "Wayle shell";
       PartOf = [ "graphical-session.target" ];
-      After = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" "awww-daemon.service" ];
+      Wants = [ "awww-daemon.service" ];
     };
     Service = {
       ExecStart = "${pkgs.wayle}/bin/wayle shell";
@@ -153,7 +182,7 @@ in
     monitor = "*"
     left = ["dashboard", "hyprland-workspaces", "window-title"]
     center = ["clock", "weather"]
-    right = ["custom-clipboard", "custom-planify", "media", "volume", "battery", "notifications", "systray"]
+    right = ["custom-clipboard", "custom-planify", "media", "bluetooth", "volume", "battery", "notifications", "systray"]
 
     [modules.dashboard]
     dropdown-lock-command = "loginctl lock-session"
@@ -225,6 +254,16 @@ in
     icon-name = "checkbox-checked-symbolic"
     left-click = "dropdown:planify"
     right-click = "uwsm app -- io.github.alainm23.planify"
+
+    [wallpaper]
+    engine-enabled = true
+    transition-type = "simple"
+    transition-duration = 0.7
+    cycling-enabled = true
+    cycling-directory = "${config.home.homeDirectory}/Pictures/_backgrounds/biblical"
+    cycling-mode = "shuffle"
+    cycling-interval-mins = 15
+    cycling-same-image = false
 
   '';
 }

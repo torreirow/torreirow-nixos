@@ -1,6 +1,6 @@
 # reMarkable 2 via USB — backup en PDF-export naar Nextcloud (lobos)
 
-**Laatst bijgewerkt:** 2026-09-16
+**Laatst bijgewerkt:** 2026-12-04
 
 ## Kernpunt
 
@@ -103,6 +103,34 @@ ssh root@10.11.99.1 'systemctl restart xochitl'
 
 Daarom doet de module downloads **sequentieel** en met een ruime timeout (300 s), en breekt hij
 nooit een lopend verzoek af.
+
+### 4. Een firmware-update vervangt de SSH-hostkey
+
+`StrictHostKeyChecking=accept-new` accepteert alleen een *onbekende* host, geen *andere*. Na een
+firmware-update genereert de tablet een nieuwe dropbear-hostkey en faalt de backup met:
+
+```
+WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!
+Offending ED25519 key in ~/.local/state/remarkable-sync/known_hosts:1
+Host key verification failed.
+```
+
+De PDF-export blijft gewoon werken (die gaat over HTTP), dus je ziet "0 gedownload, N ongewijzigd"
+naast een falende backup — verwarrend, want het lijkt een netwerk- of kabelprobleem. De sync faalt
+hier bewust met exit 1 (in tegenstelling tot een slapende tablet).
+
+Herstel (gebeurde op 2026-12-04, firmware `20261028104944`):
+
+```bash
+ls ~/.local/state/remarkable-sync/known_hosts.bak-*          # oude sleutel bewaard
+ssh-keyscan -t ed25519 10.11.99.1 2>/dev/null | grep -v '^#' \
+  > ~/.local/state/remarkable-sync/known_hosts
+systemctl --user start remarkable-sync.service
+```
+
+Controleer dat de nieuwe vingerafdruk klopt (`SHA256:Ljd5H5an/edbEZMEAenMobfbNMzcL0BtUju3bGayatM.`)
+— bij een USB-gadget op 10.11.99.1 is MITM onwaarschijnlijk, maar de melding hoort niet blind
+weggeklikt te worden. De SSH-sleutel zelf blijft geldig; alleen de hostkey verandert.
 
 ## NetworkManager brengt de interface niet vanzelf omhoog
 

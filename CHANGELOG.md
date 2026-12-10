@@ -41,6 +41,31 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   overschreven views byte-identiek bleken, dus `docseal-custom/templates` ongewijzigd;
   `upstream-2.5.1/` vervangen door `upstream-3.4.1/`. Vooraf een `pg_dump` van de
   docseal-database naar `/data/external/docseal/`.
+- **Lobos: roterende bureaubladachtergrond** (`home/hyprland/wayle.nix`). De achtergrond wisselt
+  elke 15 minuten naar een willekeurig plaatje uit `~/Pictures/_backgrounds/biblical`, met een
+  crossfade, en elk scherm kiest een eigen plaatje. Wayle's ingebouwde wallpaper-engine (awww)
+  vervangt hyprpaper. Zie `docs/wallpaper-rotatie.md`.
+  - `awww-daemon` draait als eigen user-dienst en start vóór wayle; anders bleef het scherm na
+    het inloggen zwart tot de eerste wissel.
+  - Een tijdens de sessie aangesloten scherm (dock, of een andere DP-naam na resume) krijgt
+    meteen een plaatje, via een patch van `wayle-wallpaper` in de wayle-fork
+    (`patches/wayle-wallpaper/`).
+  - De bar houdt zijn vaste kleuren; het inlogscherm (ReGreet) houdt het vaste plaatje.
+- **Hyprland-config in Lua voor Hyprland 0.57 (nixpkgs 26.11)** (`home/hyprland/`). 0.57 leest
+  alleen nog `hyprland.lua`; de config gebruikt nu `configType = "lua"` met helpers in
+  `home/hyprland/lib.nix`.
+  - Scripts roepen `hyprctl eval`/`dispatch` aan via de wrapper `hypr-lua`, die Lua-fouten als
+    exit 1 meldt.
+  - De build controleert de gegenereerde config met `Hyprland --verify-config`.
+  - De home-manager-systemd-integratie staat uit: die liet de uwsm-sessie direct na het
+    inloggen stoppen. Zie `docs/hyprland-lua.md`.
+- **Lobos: ReGreet als grafisch inlogscherm** (`hosts/lobos/gnome-wayland.nix`) in plaats van
+  tuigreet.
+  - Inloggen gaat met wachtwoord, zonder vingerafdruk, zodat de keyring opengaat.
+  - Alleen "Hyprland (uwsm-managed)" staat in de lijst; Hyprland zonder uwsm, GNOME en awesome
+    zijn verborgen.
+  - Met de dock gaat eDP-1 in de greeter uit, zodat het scherm niet over twee monitoren valt.
+    Zie `docs/login-greeter.md`.
 - **Nebula: farol is nu de enige lighthouse en relay** (`modules/nebula.nix`). Malandro is een
   gewone node. Als lighthouse stond hij in de `static_host_map` van elke node, waardoor nodes
   hem direct dialden en farol nooit om zijn relay vroegen; achter NAT zonder UDP-forward bleef

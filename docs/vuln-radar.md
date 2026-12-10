@@ -56,11 +56,19 @@ door de flake voor de eigen hosts).
 | PHP-changelog | `php` (upstream/nix), fixed per minor |
 | nginx security advisories | `nginx` (upstream/nix) |
 | Apache httpd advisories | `apache2`/`httpd` (upstream/nix) |
+| OpenSSL advisories | `openssl` (upstream/nix), fixed per branch (3.5, 3.6, 4.x) |
 | CISA KEV | exploitatie-indicator |
 | vulnix | NixOS-packages (als JSON aanwezig) |
 
 Alleen `installed < fixed` wordt een treffer. Ontbreekt een fixed version of bron, dan gaat
 het naar de teller **onbekend** en niet naar de groene lijst.
+
+Voor `openssl` en `php` gaat de upstream-bron vóór vulnix: de advisoriespagina noemt per CVE
+de getroffen branches als `from X before Y` (Y = eerstvolgende release met de fix), dus 3.5.9
+levert alleen CVE's op die in 3.5.10 of later zijn gefixt. CVE's die de 3.5-tak nooit raakten
+(bv. alleen 3.6/4.0) vallen daarmee af. Bij `php` voorkomt dat de valse vulnix-treffers
+(naam-match op bv. `php-calendar` en `php-imap`). Alleen als de bron niet op te halen is valt
+de matcher terug op de vulnix-lijst (fixed `onbekend`).
 
 ## Eigen hosts
 
@@ -80,6 +88,12 @@ eigen versies aan. Het is een snapshot van de gedeclareerde configuratie, geen r
 |---|---|
 | `test-upstream` | nginx 1.30.7 → 0; PHP 8.3.36 → 13 |
 | `test-debian` | PHP 8.3.37 → 0; Apache 2.4.67 → 36; kernel 6.12.74 → achter |
+
+Assets met een naam die met `test-` begint staan niet op de pagina en tellen niet mee in de
+kaarten; `?test=1` toont ze wel. In `/vulns.json` staan ze altijd.
+
+`Debian-urgency: not yet assigned` wordt als **geen prioriteit** getoond en apart geteld; dat is
+geen ernst maar een nog niet ingevulde triage (bij kernel-CVE's bijna altijd het geval).
 
 ## Onderhoud
 

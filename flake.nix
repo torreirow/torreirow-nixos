@@ -3,7 +3,7 @@
 
   inputs = {
     agenix.url = "github:ryantm/agenix";
-    nixpkgs.url = "github:NixOs/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOs/nixpkgs/nixos-26.11";
     nixpkgs-2511.url = "github:NixOS/nixpkgs/nixos-25.11";
     nixpkgs-luca.url = "github:Caspersonn/nixpkgs";
     nixpkgs-2505.url = "github:NixOS/nixpkgs/nixos-25.05";
@@ -47,7 +47,7 @@
       flake = false;
     };
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     homeage = {
@@ -119,41 +119,17 @@
             (import ./overlays)
             (import ./overlays/cooklang.nix)
             (import ./overlays/hyprlock.nix)
-            (final: prev:
-              let
-                pandoc-3_8_3 = prev.stdenv.mkDerivation {
-                  pname = "pandoc";
-                  version = "3.8.3";
-                  src = prev.fetchurl {
-                    url = "https://github.com/jgm/pandoc/releases/download/3.8.3/pandoc-3.8.3-linux-amd64.tar.gz";
-                    hash = "sha256-wiT6uJ+CfTYjOA7LfBB4wWPHachJoUrCfo07+7kUybQ=";
-                  };
-                  nativeBuildInputs = [ prev.autoPatchelfHook ];
-                  buildInputs = [ prev.gmp prev.libffi prev.zlib prev.stdenv.cc.cc.lib ];
-                  dontBuild = true;
-                  installPhase = ''
-                    mkdir -p $out/bin
-                    cp bin/pandoc $out/bin/
-                  '';
-                  meta.mainProgram = "pandoc";
-                };
-                quarto-base = prev.quarto.override {
-                  pandoc = pandoc-3_8_3;
-                  extraRPackages = [ prev.rPackages.reticulate ];
-                  extraPythonPackages = ps: with ps; [
-                    plotly numpy pandas matplotlib tabulate
-                  ];
-                };
-              in {
-                quarto = quarto-base.overrideAttrs (_: {
-                  version = "1.9.38";
-                  src = prev.fetchurl {
-                    url = "https://github.com/quarto-dev/quarto-cli/releases/download/v1.9.38/quarto-1.9.38-linux-amd64.tar.gz";
-                    hash = "sha256-6oyJc2h5GtnyAAEMCH6jERsuVWsSqWBIfdTiFpAqoQI=";
-                  };
-                });
-              }
-            )
+            # quarto met extra R/Python-pakketten. De pin op 1.9.38 + pandoc 3.8.3 (2026-06,
+            # fix-quarto-pandoc-incompatibility) is weg: nixpkgs 26.11 levert quarto 1.10.18 met
+            # passende pandoc, en de oude tarball bouwt niet meer (typst-gather mist libssl).
+            (final: prev: {
+              quarto = prev.quarto.override {
+                extraRPackages = [ prev.rPackages.reticulate ];
+                extraPythonPackages = ps: with ps; [
+                  plotly numpy pandas matplotlib tabulate
+                ];
+              };
+            })
           ];
           _module.args.unstable = import unstable { inherit system; config.allowUnfree = true; };
           _module.args.pkgs-2511 = import nixpkgs-2511 { inherit system; config.allowUnfree = true; };
@@ -185,41 +161,17 @@
             (final: prev: { rbw = inputs.rbw.packages.${system}.rbw; })
             (import ./overlays)
             inputs.linny-mcp.overlays.default
-            (final: prev:
-              let
-                pandoc-3_8_3 = prev.stdenv.mkDerivation {
-                  pname = "pandoc";
-                  version = "3.8.3";
-                  src = prev.fetchurl {
-                    url = "https://github.com/jgm/pandoc/releases/download/3.8.3/pandoc-3.8.3-linux-amd64.tar.gz";
-                    hash = "sha256-wiT6uJ+CfTYjOA7LfBB4wWPHachJoUrCfo07+7kUybQ=";
-                  };
-                  nativeBuildInputs = [ prev.autoPatchelfHook ];
-                  buildInputs = [ prev.gmp prev.libffi prev.zlib prev.stdenv.cc.cc.lib ];
-                  dontBuild = true;
-                  installPhase = ''
-                    mkdir -p $out/bin
-                    cp bin/pandoc $out/bin/
-                  '';
-                  meta.mainProgram = "pandoc";
-                };
-                quarto-base = prev.quarto.override {
-                  pandoc = pandoc-3_8_3;
-                  extraRPackages = [ prev.rPackages.reticulate ];
-                  extraPythonPackages = ps: with ps; [
-                    plotly numpy pandas matplotlib tabulate
-                  ];
-                };
-              in {
-                quarto = quarto-base.overrideAttrs (_: {
-                  version = "1.9.38";
-                  src = prev.fetchurl {
-                    url = "https://github.com/quarto-dev/quarto-cli/releases/download/v1.9.38/quarto-1.9.38-linux-amd64.tar.gz";
-                    hash = "sha256-6oyJc2h5GtnyAAEMCH6jERsuVWsSqWBIfdTiFpAqoQI=";
-                  };
-                });
-              }
-            )
+            # quarto met extra R/Python-pakketten. De pin op 1.9.38 + pandoc 3.8.3 (2026-06,
+            # fix-quarto-pandoc-incompatibility) is weg: nixpkgs 26.11 levert quarto 1.10.18 met
+            # passende pandoc, en de oude tarball bouwt niet meer (typst-gather mist libssl).
+            (final: prev: {
+              quarto = prev.quarto.override {
+                extraRPackages = [ prev.rPackages.reticulate ];
+                extraPythonPackages = ps: with ps; [
+                  plotly numpy pandas matplotlib tabulate
+                ];
+              };
+            })
           ];
           _module.args.unstable = import unstable { inherit system; config.allowUnfree = true; };
           _module.args.pkgs-2505 = import nixpkgs-2505 { inherit system; config.allowUnfree = true; };
@@ -261,6 +213,7 @@
     modules =
       let
         defaults = { pkgs, ... }: {
+          nixpkgs.overlays = [ (import ./overlays/nextcloud-client.nix) ];
           _module.args.unstable = import unstable { inherit system; config.allowUnfree = true; };
         };
       in [
@@ -354,7 +307,7 @@
       pkgs = import nixpkgs {
         inherit system;
         config.allowUnfree = true;
-        overlays = [(final: prev: { rbw = inputs.rbw.packages.${system}.rbw; }) (import ./overlays) (import ./overlays/cooklang.nix) (import ./overlays/wayle.nix wayle-src) (import ./overlays/hyprlock.nix)];
+        overlays = [(final: prev: { rbw = inputs.rbw.packages.${system}.rbw; }) (import ./overlays) (import ./overlays/cooklang.nix) (import ./overlays/wayle.nix wayle-src) (import ./overlays/hyprlock.nix) (import ./overlays/nextcloud-client.nix)];
       };
 
       linux-defaults = {pkgs,config,homeage,...}: {

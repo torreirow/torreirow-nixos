@@ -52,6 +52,16 @@
     "port": 22
   },
   {
+    "host": "arcana-one arcana-one.arcana",
+    "hostname": "192.168.200.2",
+    "user": "wtoorren",
+    "identity_file": "toorren-lobos-ed25519",
+    "port": 22,
+    "extra_options": [
+      "ProxyCommand sh -c 'ping -c1 -W2 %h >/dev/null 2>&1 || true; exec nc %h %p'"
+    ]
+  },
+  {
     "host": "kar01 192.168.2.37",
     "hostname": "192.168.2.37",
     "user": "wtoorren",

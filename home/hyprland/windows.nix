@@ -54,32 +54,43 @@ in
   };
 
   wayland.windowManager.hyprland.settings = {
-    windowrule = [
-      "suppress_event maximize, match:class .*"
+    window_rule = [
+      { match.class = ".*"; suppress_event = "maximize"; }
 
-      "tile on, match:class ^(chromium)$"
+      { match.class = "^(chromium)$"; tile = true; }
 
-      "float on, match:class ^(org.pulseaudio.pavucontrol|blueman|nwg-displays)$"
-      "float on, match:class ^(steam)$"
-      "float on, match:class ^(vlc)$, match:title ^(Open Media)$"
+      { match.class = "^(org.pulseaudio.pavucontrol|blueman|nwg-displays)$"; float = true; }
+      { match.class = "^(steam)$"; float = true; }
+      { match = { class = "^(vlc)$"; title = "^(Open Media)$"; }; float = true; }
 
-      "opacity 1.0 1.0, match:class .*"
-      "opacity 1 1, match:class ^(chromium|google-chrome)$, match:title .*Youtube.*"
-      "opacity 1 0.97, match:class ^(chromium|google-chrome)$"
-      "opacity 1 1, match:class ^(zoom|vlc|com.obsproject.Studio)$"
-      "opacity 1 1, match:class ^(steam)$"
+      { match.class = ".*"; opacity = "1.0 1.0"; }
+      { match = { class = "^(chromium|google-chrome)$"; title = ".*Youtube.*"; }; opacity = "1 1"; }
+      { match.class = "^(chromium|google-chrome)$"; opacity = "1 0.97"; }
+      { match.class = "^(zoom|vlc|com.obsproject.Studio)$"; opacity = "1 1"; }
+      { match.class = "^(steam)$"; opacity = "1 1"; }
 
-      "no_focus on, match:class ^$, match:title ^$, match:xwayland 1, match:float 1, match:fullscreen 0, match:pin 0"
+      {
+        match = {
+          class = "^$";
+          title = "^$";
+          xwayland = true;
+          float = true;
+          fullscreen = false;
+          pin = false;
+        };
+        no_focus = true;
+      }
     ]
-    ++ map (a: "workspace ${toString a.workspace} silent, match:class (?i)^(${a.class})$") silentApps
+    ++ map (a: {
+      match.class = "(?i)^(${a.class})$";
+      workspace = "${toString a.workspace} silent";
+    }) silentApps
     ++ [
-      "float on, match:title (nmtui)"
-      "size 622 652, match:title (nmtui)"
-      "stay_focused on, match:title (nmtui)"
+      { match.title = "(nmtui)"; float = true; size = "622 652"; stay_focused = true; }
     ];
 
-    layerrule = [
-      "blur on, match:namespace walker"
+    layer_rule = [
+      { match.namespace = "walker"; blur = true; }
     ];
   };
 }

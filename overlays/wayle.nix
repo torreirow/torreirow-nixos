@@ -11,7 +11,7 @@ self: super: {
     cargoDeps = super.rustPlatform.fetchCargoVendor {
       inherit (old) pname version;
       inherit src;
-      hash = "sha256-NlziU9xphdl5c0tYGvoMTB7bM4YpOCjrTYlTGciCpr0=";
+      hash = "sha256-E9aGpvW20rvofdg/45x5OHXgiuI+UcfAM9x6L3U5oQg=";
     };
   });
 }

@@ -130,16 +130,31 @@ in
     wantedBy = [ "multi-user.target" ];
     wants = [ "network-online.target" ];
     after = [ "network-online.target" ];
-    path = [ pkgs.flatpak ];
+    path = [ pkgs.flatpak pkgs.gnugrep ];
     script = ''
-      flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      # Bestaat de remote al, dan is dit een no-op en is er geen netwerk nodig.
+      if flatpak remotes --system --columns=name | grep -qx flathub; then
+        exit 0
+      fi
+      # Nieuwe remote: het .flatpakrepo-bestand moet gedownload worden. Lukt dat
+      # niet (laptop nog offline), dan een paar keer opnieuw proberen. Daarna
+      # bewust niet hard falen: een mislukte unit laat `nixos-rebuild switch`
+      # met exit 4 eindigen. Deze eenheid draait bij elke boot opnieuw.
+      for poging in 1 2 3; do
+        if flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo; then
+          exit 0
+        fi
+        sleep 20
+      done
+      echo "flathub kon niet worden toegevoegd; zie de melding hierboven" >&2
+      exit 0
     '';
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
-      # Zonder netwerk bij boot later opnieuw; faalt niet hard op een laptop zonder wifi.
-      Restart = "on-failure";
-      RestartSec = "5min";
+      # Geen Restart: "on-failure" levert anders elke 5 minuten een failed unit
+      # op, en dat maakt elke volgende switch opnieuw exit 4.
+      Restart = "no";
     };
   };
 }

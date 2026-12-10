@@ -4,24 +4,33 @@
 {
   imports = [ ./nginx-error-pages.nix ];
 
-  # nginx 1.30.7: patchrelease van 18-11-2026 met de fix voor
-  # CVE-2026-123633/123007 (stable-drempel 1.30.7). De nixpkgs-pin staat nog op
-  # 1.30.6; `nginx` is een alias van `nginxStable`, dus deze override dekt zowel
-  # services.nginx als de include-paden. Weghalen zodra nixpkgs >= 1.30.7 levert.
+  # nixpkgs 26.11 levert nginx 1.30.8, maar liet `nginxModules.dav` (en rtmp) uit
+  # de standaardlijst van nginxStable vallen; 26.05 had ze er nog bij. De
+  # WebDAV-locatie van Baikal (modules/baikal.nix) gebruikt `dav_ext_methods`, en
+  # zonder die module faalt `nginx -t` en start nginx helemaal niet meer. rtmp
+  # wordt in deze repo niet gebruikt, dav dus wel.
   nixpkgs.overlays = [
     (final: prev: {
-      nginxStable = prev.nginxStable.overrideAttrs (_: {
-        version = "1.30.7";
-        src = prev.fetchurl {
-          url = "https://nginx.org/download/nginx-1.30.7.tar.gz";
-          hash = "sha256-JWW1yDcFDpWPcPsPc8SOK8pFQq00n9NW9G+wxyYQvG4=";
-        };
-      });
+      nginxStable = prev.nginxStable.override {
+        modules = prev.nginxStable.modules ++ [ prev.nginxModules.dav ];
+      };
     })
   ];
 
   services.nginx = {
     enable = true;
+
+    # Deploy-gate: herladen i.p.v. herstarten bij een configwijziging.
+    # Met de standaard (restart) stopt switch-to-configuration eerst de oude
+    # nginx en start daarna de nieuwe; faalt die start (zoals op 2026-12-09 met
+    # een ontbrekende dav-module), dan ligt de hele 443-poort plat en was het
+    # enige signaal een mislukte MCP-verbinding.
+    # Met enableReload bestaat ExecReload uit `nginx -t -c /etc/nginx/nginx.conf`
+    # gevolgd door `kill -HUP $MAINPID`: een ongeldige config wordt dus nooit
+    # toegepast, de draaiende master blijft de oude config serveren, en de
+    # mislukte reload laat switch-to-configuration met exitcode 4 eindigen.
+    enableReload = true;
+
     #sslCertificate = "/var/lib/acme/toorren.net/fullchain.pem";
     #sslCertificateKey = "/var/lib/acme/toorren.net/key.pem";
 

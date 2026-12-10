@@ -51,7 +51,10 @@ in
         tryFiles = "$uri $uri/ =404";
       };
 
+      # Relatieve redirects: de backend luistert op een interne poort, die
+      # anders in de Location-header van directory-redirects belandt.
       extraConfig = ''
+        absolute_redirect off;
         index index.html;
       '';
     };

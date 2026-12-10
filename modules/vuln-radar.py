@@ -123,6 +123,19 @@ def severity_rank(sev):
     return {"critical": 0, "major": 1, "important": 1, "high": 1, "medium": 2, "moderate": 2, "minor": 3, "low": 3}.get((sev or "").lower(), 9)
 
 
+SEV_LABELS = {"not yet assigned": "geen prioriteit"}
+
+
+def severity_label(sev):
+    """Weergavenaam voor een severity; Debian's 'not yet assigned' is geen ernst."""
+    sev = (sev or "").strip()
+    return SEV_LABELS.get(sev.lower(), sev or "unknown")
+
+
+def is_test_asset(name):
+    return (name or "").lower().startswith("test-")
+
+
 def make_result(asset, pkg, source, installed, cve, fixed, severity, title, link, **extra):
     item = {
         "asset": asset,
@@ -234,11 +247,80 @@ def ubuntu_match(asset, pkg, installed, contexts):
     return out, unknown, []
 
 
-# --- upstream: PHP / nginx / Apache ---------------------------------------
+# --- upstream: PHP / nginx / Apache / OpenSSL -----------------------------
 
 PHP_URL = "https://www.php.net/ChangeLog-8.php"
 NGINX_URL = "https://nginx.org/en/security_advisories.html"
 APACHE_URL = "https://httpd.apache.org/security/vulnerabilities_24.html"
+OPENSSL_URL = "https://openssl-library.org/news/vulnerabilities/"
+
+OPENSSL_BLOCK_RE = re.compile(r'<h[23] id="(CVE-\d{4}-\d+)">')
+OPENSSL_RANGE_RE = re.compile(r"from\s+([0-9][0-9A-Za-z.]*)\s+before\s+([0-9][0-9A-Za-z.]*)")
+
+
+def parse_openssl(text):
+    """Parse the OpenSSL advisories page into {cve: {severity, title, link, ranges}}.
+
+    De pagina noemt per CVE de getroffen branches als "from X before Y"; Y is de
+    eerstvolgende release waarin de fix zit, dus per branch af te leiden.
+    """
+    fixed = {}
+    parts = OPENSSL_BLOCK_RE.split(text)
+    for i in range(1, len(parts) - 1, 2):
+        cve, body = parts[i], parts[i + 1]
+        sev = re.search(
+            r'font-semibold">Severity</span></div>\s*<div class="col-span-5">\s*([A-Za-z]+)', body
+        )
+        title = re.search(
+            r'font-semibold">Title</span></div>\s*<div class="col-span-5">([^<]*)', body
+        )
+        affected = re.search(r'font-semibold">Affected</span>(.*?)</ul>', body, re.S)
+        ranges = OPENSSL_RANGE_RE.findall(affected.group(1)) if affected else []
+        if not ranges:
+            continue
+        link = re.search(r'href="(https://openssl-library.org/news/secadv/[^"]+)"', body)
+        fixed[cve] = {
+            "severity": (sev.group(1).lower() if sev else "unknown"),
+            "title": clean_text(title.group(1)) if title else "",
+            "link": link.group(1) if link else f"https://www.cve.org/CVERecord?id={cve}",
+            "ranges": ranges,
+        }
+    return fixed
+
+
+def openssl_fixed():
+    text, error = fetch(OPENSSL_URL, 24 * 3600)
+    if text is None:
+        return {}, [error]
+    return parse_openssl(text), []
+
+
+def openssl_match(asset, pkg, installed, openssl, contexts, source="nix"):
+    """Match tegen de OpenSSL-advisories; None als de bron ontbreekt.
+
+    Alleen branches die de pagina noemt tellen: een CVE die 3.5 nooit raakte
+    (alleen 3.6/4.0) levert dus geen treffer op.
+    """
+    if not openssl:
+        return None
+    branch = ".".join(installed.split(".")[:2])
+    out = []
+    for cve, info in openssl.items():
+        fixed = None
+        for start, before in info["ranges"]:
+            if ".".join(start.split(".")[:2]) != branch:
+                continue
+            if not version_lt(installed, start) and version_lt(installed, before):
+                fixed = before
+                break
+        if not fixed:
+            continue
+        out.append(
+            make_result(asset_name(asset), pkg, source, installed, cve, fixed,
+                        info.get("severity"), info.get("title"), info.get("link"),
+                        context=contexts.get(cve, []))
+        )
+    return out
 
 
 def php_fixed():
@@ -465,9 +547,23 @@ def match_asset(asset, deps, contexts):
         else:
             unknown += 1
     for pkg, installed in (asset.get("nix") or {}).items():
-        res = vulnix_match(asset, pkg, installed, contexts) if asset.get("os") == "nixos" else None
+        pkg_l = pkg.lower()
+        res = None
+        unk = 0
+        if pkg_l.startswith("openssl"):
+            res = openssl_match(asset, pkg, installed, deps["openssl"], contexts)
+        elif pkg_l.startswith("php") and deps["php"]:
+            # Changelog-data gaat vóór vulnix: vulnix kent alleen CVE-ids zonder fixed
+            # version en matcht op naam, wat valse treffers geeft (php-calendar, php-imap).
+            res, unk = upstream_match(
+                asset, pkg, installed, deps["php"], {}, {}, contexts, source="nix"
+            )
+        if res is None and asset.get("os") == "nixos":
+            res = vulnix_match(asset, pkg, installed, contexts)
+            unk = 0
         if res is not None:
             out += res
+            unknown += unk
             continue
         res, unk = upstream_match(
             asset, pkg, installed, deps["php"], deps["nginx"], deps["apache"], contexts,
@@ -479,9 +575,15 @@ def match_asset(asset, deps, contexts):
         else:
             unknown += 1
     for pkg, installed in (asset.get("upstream") or {}).items():
-        res, unk = upstream_match(
-            asset, pkg, installed, deps["php"], deps["nginx"], deps["apache"], contexts
-        )
+        res = None
+        unk = 0
+        if pkg.lower().startswith("openssl"):
+            res = openssl_match(asset, pkg, installed, deps["openssl"], contexts,
+                                source="upstream")
+        if res is None:
+            res, unk = upstream_match(
+                asset, pkg, installed, deps["php"], deps["nginx"], deps["apache"], contexts
+            )
         out += res
         unknown += unk
     out.sort(key=lambda item: (severity_rank(item["severity"]), item["cve"]))
@@ -514,12 +616,15 @@ def refresh():
     errors += errs
     apache_data, errs = apache_fixed()
     errors += errs
+    openssl_data, errs = openssl_fixed()
+    errors += errs
     kev, errs = kev_map()
     errors += errs
     contexts, errs = fresh_context()
     errors += errs
 
-    deps = {"debian": debian_data, "php": php_data, "nginx": nginx_data, "apache": apache_data}
+    deps = {"debian": debian_data, "php": php_data, "nginx": nginx_data,
+            "apache": apache_data, "openssl": openssl_data}
     results = []
     total_unknown = 0
     for name, raw in assets.items():
@@ -582,7 +687,8 @@ def refresh_loop():
 # --- rendering -------------------------------------------------------------
 
 def counts(results):
-    c = {"critical": 0, "high": 0, "medium": 0, "low": 0, "unknown": 0, "kev": 0, "total": 0}
+    c = {"critical": 0, "high": 0, "medium": 0, "low": 0, "unknown": 0,
+         "priority": 0, "kev": 0, "total": 0}
     for asset in results:
         for package in asset["packages"]:
             for item in package["cves"]:
@@ -596,6 +702,8 @@ def counts(results):
                     c["medium"] += 1
                 elif sev in ("low", "minor"):
                     c["low"] += 1
+                elif sev == "not yet assigned":
+                    c["priority"] += 1
                 else:
                     c["unknown"] += 1
                 if item.get("kev"):
@@ -604,8 +712,13 @@ def counts(results):
 
 
 def render_html(state, query):
-    results = state["results"]
+    show_test = bool(query.get("test", [""])[0])
+    all_results = state["results"]
+    results = all_results if show_test else [a for a in all_results if not is_test_asset(a["name"])]
+    hidden_test = len(all_results) - len(results)
     severity_filter = (query.get("severity", [""])[0] or "").lower()
+    if severity_filter in ("geen prioriteit", "geenprioriteit"):
+        severity_filter = "not yet assigned"
     asset_filter = (query.get("asset", [""])[0] or "")
     c = counts(results)
     rows = []
@@ -623,7 +736,7 @@ def render_html(state, query):
                     "<a href='{link}'>{cve}</a> "
                     "<span class='muted'>fixed {fixed}</span>"
                     "{kev}{ctx}</li>".format(
-                        sev=html.escape((i.get("severity") or "unknown")),
+                        sev=html.escape(severity_label(i.get("severity"))),
                         link=html.escape(i.get("link") or "#"),
                         cve=html.escape(i["cve"]),
                         fixed=html.escape(i.get("fixed") or "onbekend"),
@@ -655,10 +768,21 @@ def render_html(state, query):
       <div><b>{c['critical']}</b><span>critical</span></div>
       <div><b>{c['high']}</b><span>high</span></div>
       <div><b>{c['medium']}</b><span>medium</span></div>
+      <div><b>{c['low']}</b><span>low</span></div>
       <div><b>{c['kev']}</b><span>KEV</span></div>
+      <div><b>{c['priority']}</b><span>geen prioriteit</span></div>
       <div><b>{c['total']}</b><span>totaal</span></div>
     </div>
+    {('<p class="muted">Test-assets verborgen · <a href="?test=1">toon ze</a></p>') if hidden_test else ''}
+    {('<p class="muted"><a href="?">verberg test-assets</a></p>') if show_test else ''}
     {('<p class="error">Bronfouten:<ul>' + errors + '</ul></p>') if errors else ''}
+    <div class="legend">
+      <div><b>critical/high/medium/low</b>: ernst volgens de bron (Debian-urgency, CVSS of vendor)</div>
+      <div><b>KEV</b> (Known Exploited Vulnerabilities): CISA's catalogus van CVE's die aantoonbaar actief misbruikt worden</div>
+      <div><b>geen prioriteit</b>: de bron kent nog geen urgentie toe (bij kernel-CVE's bijna altijd)</div>
+      <div><b>totaal</b>: aantal CVE's met installed &lt; fixed</div>
+      <div><b>onbekend</b>: geen fixed version of bron gevonden, dus niet te beoordelen</div>
+    </div>
     {''.join(rows) if rows else '<p>Geen assets of nog geen data.</p>'}
     """
     return f"""<!doctype html><html lang="nl"><head><meta charset="utf-8">
@@ -672,7 +796,10 @@ th,td{{text-align:left;padding:.4rem .6rem;border-bottom:1px solid #2c3a47;verti
 .cards{{display:flex;gap:1rem;flex-wrap:wrap;margin:1rem 0}}
 .cards div{{background:#202d3a;border:1px solid #2c3a47;border-radius:6px;padding:.6rem 1rem;min-width:90px}}
 .cards b{{display:block;font-size:1.6rem}} .cards span{{color:#8fa3b5}}
-.sev{{display:inline-block;min-width:5.5rem;font-size:.75rem;text-transform:uppercase}}
+.legend{{font-size:.8rem;color:#8fa3b5;margin:-.4rem 0 1.2rem;max-width:60rem}}
+.legend div{{margin:.1rem 0}}
+.legend b{{color:#c3d1de;font-weight:600}}
+.sev{{display:inline-block;min-width:8rem;font-size:.75rem;text-transform:uppercase}}
 .critical{{color:#ff6b6b}} .high,.major,.important{{color:#ffb347}} .medium,.moderate{{color:#ffe066}} .low,.minor{{color:#9ad0ff}}
 .kev{{background:#7a1f1f;color:#ffd7d7;border-radius:3px;padding:0 .3rem;font-size:.7rem}}
 .error{{color:#ffb3b3}} ul{{margin:.2rem 0 .2rem 1.1rem;padding:0}}
