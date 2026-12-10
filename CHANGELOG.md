@@ -89,6 +89,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Anubis strenger: `DIFFICULTY` 4 → 5, challenge-cookie 7 dagen → 24 uur en een
     expliciete DENY voor de AI/SEO-user-agents uit de ai-blocklist.
   Zie `docs/fail2ban.md` en `docs/ai-blocklist.md`.
+- **Zoekmachines geweerd op alle sites en Prometheus-poort dicht.** Nieuwe optie
+  `services.aiBlocklist.searchBots` (Googlebot, bingbot, DuckDuckBot, Applebot, YandexBot,
+  Baiduspider, PetalBot, SeznamBot, Qwantbot, Sogou, Slurp) geeft elke crawler een 403 via een
+  eigen `map`, naast de AI-lijst. `robots.txt` blijft bereikbaar. Gevolg: de sites verdwijnen
+  uit de index; uit te zetten met `services.aiBlocklist.searchBots = [ ];`.
+  Daarnaast is TCP 9090 niet meer open in de firewall: de Prometheus-UI loopt via
+  `prometheus.toorren.net` (nginx → 127.0.0.1:9090) en Grafana praat via localhost.
 - **Opruimtimer voor DocuSeal pg_dump-kopieën** (`modules/docseal.nix`). De dump die vóór een
   image-upgrade wordt gemaakt is een tijdelijk vangnet; `docseal-dump-cleanup.timer` verwijdert
   dagelijks (met 1 uur jitter) `docseal-pre-*.dump` in `/data/external/docseal` dat ouder is

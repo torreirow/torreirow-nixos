@@ -18,6 +18,13 @@ Module: `modules/ai-blocklist/` (`default.nix` + `update-ai-blocklist.py`), site
   `actuator`, `owa`, ...). `/.well-known/` en `/.within.website/` (Anubis) blijven vrij via een
   negatieve lookahead. Sinds 2026-12-10; de 444's tellen mee in de fail2ban-jail
   `nginx-scanner` (zie `docs/fail2ban.md`).
+- **Zoekmachines** (`services.aiBlocklist.searchBots`, standaard Googlebot, bingbot,
+  DuckDuckBot, Applebot, YandexBot, Baiduspider, PetalBot, SeznamBot, Qwantbot, Sogou en
+  Slurp) krijgen op elke site 403. Die staan niet in de ai.robots.txt-bronlijst, dus de module
+  zet een eigen `map $http_user_agent $search_bot` in `commonHttpConfig`; de dagelijkse update
+  overschrijft alleen `ai-bots-map.conf`. Gevolg: de sites verdwijnen uit de index. Uitzetten:
+  `services.aiBlocklist.searchBots = [ ];`. `robots.txt` blijft voor ze bereikbaar (eigen
+  location, buiten de blokkade).
 - Per site `allowAgents = [ ... ]`: die bots krijgen op díe site geen 403 en geen Disallow in
   `robots.txt`. De module zet daarvoor in `commonHttpConfig` een afgeleide map
   `$ai_bot_<vhost>` (`default $ai_bot;` + de vrijgegeven namen → `0`) en de site toetst die

@@ -53,7 +53,9 @@
     ];
   };
 
-  networking.firewall.allowedTCPPorts = [ 9090 9100 9115 9109];
+  # 9090 (Prometheus-UI) bewust niet open: die loopt via nginx
+  # (prometheus.toorren.net → 127.0.0.1:9090) en Grafana praat via localhost.
+  networking.firewall.allowedTCPPorts = [ 9100 9115 9109 ];
 
   # Directory voor textfile collector metrics
   # 1777 = rwxrwxrwt (sticky bit, iedereen kan schrijven maar alleen owner kan verwijderen)
