@@ -191,6 +191,13 @@ in
         };
       };
 
+      # Met een DB_CONNECTION_STRING draait Pocket ID op de host-PostgreSQL: pas starten als die
+      # klaar is, anders start-limit-hit na een stroomstoring.
+      systemd.services.pocket-id = lib.mkIf (cfg.pocketId.dbConnectionFile != null) {
+        after = [ "postgresql.target" ];
+        requires = [ "postgresql.target" ];
+      };
+
       # Herstel: eenmalige inloglink voor een gebruiker (bijv. passkey kwijt). Gebruik:
       #   sudo grainwork-login-link <gebruikersnaam of e-mail>
       environment.systemPackages = [
@@ -271,6 +278,15 @@ in
           domain = cfg.domain;
           virtualHosts.${cfg.domain}.allowed_groups = [ cfg.site.group ];
         };
+      };
+
+      # oauth2-proxy doet bij het starten OIDC-discovery bij Pocket ID. Na Pocket ID starten en
+      # trager herstarten: Pocket ID is Type=simple en luistert niet direct, en met de standaard
+      # 100ms herstartinterval zit de start-limit (5 in 10s) binnen een halve seconde vol.
+      systemd.services.oauth2-proxy = {
+        after = [ "pocket-id.service" ];
+        wants = [ "pocket-id.service" ];
+        serviceConfig.RestartSec = "5s";
       };
 
       services.nginx.virtualHosts.${cfg.domain} = {

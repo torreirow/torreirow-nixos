@@ -11,8 +11,11 @@ onze oude kopie actief, ook als upstream die view heeft veranderd.
 | `assets/`                                 | `/app/public/custom/`                     |
 | `assets/wvb-logo-notxt.png`               | `/app/public/apple-icon-180x180.png`      |
 
-`upstream-2.5.1/` bevat de originele views uit het nu gepinde image (DocuSeal 2.5.1,
-digest `a43e629c…`), als basis voor een driewegvergelijking.
+`upstream-3.4.1/` bevat de originele views uit het nu gepinde image (DocuSeal 3.4.1,
+digest `a04d43bf…`), als basis voor een driewegvergelijking.
+
+Bij de upgrade 2.5.1 → 3.4.1 (2026-12-03) bleken beide views byte-identiek, dus de
+`templates/` zijn ongewijzigd overgenomen.
 
 ## Upgraden
 
@@ -21,7 +24,7 @@ NEW=docuseal/docuseal:<versie>
 for f in pages/landing.html.erb shared/_title.html.erb; do
   mkdir -p upstream-<versie>/$(dirname $f)
   docker run --rm --entrypoint cat $NEW /app/app/views/$f > upstream-<versie>/$f
-  diff -u upstream-2.5.1/$f upstream-<versie>/$f   # wat upstream veranderde
+  diff -u upstream-3.4.1/$f upstream-<versie>/$f   # wat upstream veranderde
 done
 ```
 

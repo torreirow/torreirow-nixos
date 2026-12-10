@@ -45,7 +45,38 @@ Builder). De bestaande nginx-jails zagen niets: die matchen auth-/limit-fouten u
   niet van echte crawlers. Meest getroffen vhosts: toorren.net, auth, stichtingwittevelden.nl,
   grafana.dutchyland.net, docs. Conclusie: jail ongewijzigd laten.
 
+#### 4. Jail `anubis-honeypot` + 444 voor scannerpaden (2026-12-10)
+Aanleiding: 446 honeypot-hits van 260 unieke IP's in 4 dagen (alle op toorren.net), en
+10.595 requests naar `/.env`, `/.git`, `.sql`, `.zip` en wp-config. De bestaande jails zagen
+die probes niet: ze kregen een **302** naar Authelia (of de Anubis-challenge met 200), en
+`nginx-scanner` matchte alleen 400/401/403/404.
+
+- **`anubis-honeypot`:** elke hit op `/.within.website/x/cmd/anubis/api/honeypot/` is
+  `maxretry = 1` → 1 week ban. Anubis zet die link in een `<script type="ignore">`-blok; een
+  browser parseert dat nooit, een HTML-parser volgt hem wel. **Ook zoekmachines zijn niet
+  uitgezonderd:** evergreen Googlebot/bingbot voeren JavaScript uit en volgen de link, dus die
+  belanden in dezelfde ban. Gevolg: de sites verdwijnen op termijn uit de index. Wil je dat
+  niet, zet dan een `ignoreregex` op de crawler-UA's (bewust niet gedaan).
+- **`nginx-scanner` uitgebreid:** matcht nu ook status **444** en elk dotfile-pad behalve
+  `/.well-known/` en `/.within.website/` (Anubis zelf).
+- **nginx geeft 444 i.p.v. 404** op dotfiles en bekende scannerpaden
+  (`wp-config`, `xmlrpc.php`, `phpmyadmin`, `cgi-bin`, `actuator`, `owa`, ...), via
+  `probeLocations` in `modules/ai-blocklist/default.nix`. Zo krijgt een scanner geen
+  antwoord én telt de hit meteen mee voor de jail.
+- **Anubis strenger** (`modules/nginx-wouter-resume.nix`): `DIFFICULTY` 4 → 5,
+  `COOKIE_EXPIRATION_TIME = "24h"` (was 7 dagen) en een expliciete DENY-regel voor de
+  AI/SEO-user-agents uit de ai-blocklist.
+
+**Valkuil:** de dotfile-regex gebruikt een negatieve lookahead
+(`^/\.(?!well-known(?:/|$)|within\.website(?:/|$))`). Zonder die uitzondering blokkeer je
+`/.well-known/` én Anubis' eigen `/.within.website/`-paden, waardoor de challengepagina het
+niet meer doet.
+
+**Testen:** `sudo fail2ban-regex /var/log/nginx/access.log /etc/fail2ban/filter.d/anubis-honeypot.conf`
+en `curl -sk -o /dev/null -w '%{http_code}\n' https://toorren.net/.env` (lege reply = 444).
+
 ## Commandos
+
 
 ### Fail2ban (malandro)
 ```bash

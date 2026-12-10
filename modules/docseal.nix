@@ -12,8 +12,9 @@
   virtualisation.oci-containers.containers.docseal = {
     # Pinned to specific version to ensure custom templates stay compatible
     # Update manually by changing SHA256 digest after testing
-    # Current: latest as of 2026-04-30
-    image = "docuseal/docuseal@sha256:a43e629c6d0726734afcd192b133efd153dfa7cdf099b29c0cbbe463597da0bb";
+    # Current: 3.4.1 (2026-11-30). De overschreven views zijn ongewijzigd t.o.v.
+    # 2.5.1, dus de custom templates zijn één-op-één overgenomen.
+    image = "docuseal/docuseal@sha256:a04d43bf6367d92f4e056c5fa289d315170f48cf48e1066979e0b12d4085188d";
     environment = {
       # Public URL
       HOST = "onzeovereenkomst.wereldvanbegrip.nl";
@@ -47,6 +48,35 @@
       "--add-host=host.docker.internal:host-gateway"  # Allow container to reach host PostgreSQL
       "--env-file=${config.age.secrets.docseal-env.path}"  # Load secrets from agenix
     ];
+  };
+
+  # DocSeal gebruikt de host-PostgreSQL (via host.docker.internal).
+  systemd.services.docker-docseal = {
+    after = [ "postgresql.target" ];
+    requires = [ "postgresql.target" ];
+  };
+
+  # De pg_dump die vóór een image-upgrade wordt gemaakt is een tijdelijk
+  # vangnet. Deze timer ruimt zulke kopieën na 7 dagen op. Bewust alleen op
+  # `docseal-pre-*.dump` in de bovenste map: de documenten zelf staan in
+  # /data/external/docseal/docuseal en blijven ongemoeid.
+  systemd.services.docseal-dump-cleanup = {
+    description = "Ruim oude DocuSeal pg_dump-kopieën op";
+    serviceConfig.Type = "oneshot";
+    script = ''
+      ${pkgs.findutils}/bin/find /data/external/docseal \
+        -maxdepth 1 -type f -name 'docseal-pre-*.dump' -mtime +7 -print -delete
+    '';
+  };
+
+  systemd.timers.docseal-dump-cleanup = {
+    description = "Dagelijkse opruiming van DocuSeal pg_dump-kopieën";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "daily";
+      RandomizedDelaySec = "1h";
+      Persistent = true;
+    };
   };
 
   # Create docseal data directories

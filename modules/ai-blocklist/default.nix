@@ -62,9 +62,54 @@ let
 
   blockIf = vhost: site: ''
     if (${botVar vhost site}) { return 403; }
+  '' + lib.optionalString (cfg.searchBots != [ ]) ''
+    if ($search_bot) { return 403; }
   '';
+
+  # Zoekmachines weren: die staan niet in de ai.robots.txt-lijst (het zijn geen
+  # AI-bots), maar zijn net zo goed automatisch. Bewust een eigen map, zodat de
+  # dagelijkse update het niet overschrijft.
+  searchBotMap = lib.optionalString (cfg.searchBots != [ ]) ''
+    map $http_user_agent $search_bot {
+        default 0;
+        "~*(?:${lib.concatMapStringsSep "|" lib.escapeRegex cfg.searchBots})" 1;
+    }
+  '';
+
+  # Probes naar dotfiles (/.env, /.git/config, /.aws/credentials, ...) en bekende
+  # scannerpaden: de verbinding gaat meteen dicht (444) in plaats van een
+  # 404-/loginpagina. /.well-known en /.within.website (Anubis) blijven bereikbaar.
+  probeLocations = {
+    "~ ^/\\.(?!well-known(?:/|$)|within\\.website(?:/|$))" = {
+      return = "444";
+    };
+    "~* ^/(?:wp-(?:config|login|admin|content|includes)|xmlrpc\\.php|phpmyadmin|pma(?:/|$)|myadmin|administrator(?:/|$)|cgi-bin(?:/|$)|vendor/(?:phpunit|composer)|actuator(?:/|$)|server-(?:status|info)|owa(?:/|$)|autodiscover|_ignition|telescope(?:/|$))" = {
+      return = "444";
+    };
+  };
 in
 {
+  options.services.aiBlocklist.searchBots = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    default = [
+      "Googlebot"
+      "bingbot"
+      "DuckDuckBot"
+      "Applebot"
+      "YandexBot"
+      "Baiduspider"
+      "PetalBot"
+      "SeznamBot"
+      "Qwantbot"
+      "Sogou"
+      "Slurp"
+    ];
+    description = ''
+      User-agent-namen van zoekmachines die op alle sites 403 krijgen. Leeg laten
+      schakelt de blokkade uit.
+    '';
+  };
+
   options.services.aiBlocklist.sites = lib.mkOption {
     default = { };
     description = "Nginx-vhosts (met root in een webroot) waar AI-crawlers geweerd worden.";
@@ -98,7 +143,7 @@ in
   config = lib.mkIf (cfg.sites != { }) {
     services.nginx.commonHttpConfig = ''
       include ${stateDir}/ai-bots-map.conf;
-    '' + lib.concatStrings (lib.mapAttrsToList allowMap
+    '' + searchBotMap + lib.concatStrings (lib.mapAttrsToList allowMap
       (lib.filterAttrs (_: site: site.allowAgents != [ ]) cfg.sites));
 
     services.nginx.virtualHosts = lib.mapAttrs
@@ -112,7 +157,8 @@ in
               default_type text/plain;
             '';
           };
-        } // lib.genAttrs ([ "/" ] ++ site.extraLocations) (_: { extraConfig = blockIf vhost site; });
+        } // lib.genAttrs ([ "/" ] ++ site.extraLocations) (_: { extraConfig = blockIf vhost site; })
+          // probeLocations;
         extraConfig = lib.optionalString site.noindex ''
           add_header X-Robots-Tag "noindex, nofollow" always;
         '';

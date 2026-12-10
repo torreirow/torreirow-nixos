@@ -7,6 +7,22 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## NEXT VERSION
 
 ### Fixed
+- **it-tools bleef zichzelf herladen, vooral bij typen in de zoekbalk** (`modules/ittools.nix`).
+  De SPA draait achter een service worker en laadt ~460 tool- en icoonchunks lazy. Zodra de
+  Authelia-sessie wegvalt (`inactivity = 5m`), gaf `auth_request` op elke chunk een 401 → 302
+  naar de portal. De service worker cachete dat HTML-antwoord onder de `.js`-URL
+  (`CacheFirst`, `statuses: [0, 200]`), de dynamische import mislukte en de app antwoordt daarop
+  met `window.location.reload()`: een refresh-lus die ook na opnieuw inloggen bleef, omdat de
+  vergiftigde cache bleef staan. De statische build-output (`/assets/`, `/sw.js`,
+  `workbox-*.js`, favicons, de JSON/markdown-config en `/figlet-fonts/`) valt nu buiten
+  `auth_request`; de documenten zelf blijven achter Authelia. `sw.js` krijgt
+  `Cache-Control: no-store`. Een browser die de lus al had, moet één keer zijn site-data voor
+  `ittools.toorren.net` wissen.
+- **solidtime-queue en -scheduler stonden permanent op "unhealthy"** (`modules/solidtime.nix`).
+  De healthcheck in het image test Caddy's metrics-poort 2019, die alleen de http-container
+  draait; de worker en scheduler kregen daardoor elke 30 seconden een fail. Beide hebben nu
+  een eigen healthcheck op het supervisor-proces (`worker_0` resp. `scheduler_0`), met een
+  gedeelde `commonExtra` voor netwerk en host-gateway.
 - **Immich 502 na een rebuild: JuiceFS-mount herstelt van een kapotte FUSE-mount**
   (`modules/juicefs-immich.nix`, `modules/immich.nix`). Een mislukte umount liet
   `/data/juicefs-immich` achter als "Transport endpoint is not connected"; een volgende start
@@ -24,6 +40,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     geverifieerd Cap-token. Het directe PDF-pad geeft 404.
   - noraly.toorren.net verhuist van Cloudflare Pages naar malandro, achter Anubis. Zie
     `docs/cv-sites.md`.
+- **Container-images bijgewerkt (Diun-signalen van 2026-12-03)** (`modules/cap.nix`,
+  `modules/docseal.nix`). Tag-gebaseerd (pull + restart): bentopdf 1.31.9, wallos 5.13.0,
+  signal-cli, valkey 9-alpine, mosquitto 2.1.4, zigbee2mqtt 2.14.4, paperless-ngx 3.5.1
+  (+ redis 8), home-assistant 2026.12.0. Gepind: cap 4.0.12 → 4.0.23 (vooraf getest op de
+  J3455: DuckDB opent zonder "Illegal instruction") en DocuSeal 2.5.1 → 3.4.1, waarvan de
+  overschreven views byte-identiek bleken, dus `docseal-custom/templates` ongewijzigd;
+  `upstream-2.5.1/` vervangen door `upstream-3.4.1/`. Vooraf een `pg_dump` van de
+  docseal-database naar `/data/external/docseal/`.
 - **Lobos: roterende bureaubladachtergrond** (`home/hyprland/wayle.nix`). De achtergrond wisselt
   elke 15 minuten naar een willekeurig plaatje uit `~/Pictures/_backgrounds/biblical`, met een
   crossfade, en elk scherm kiest een eigen plaatje. Wayle's ingebouwde wallpaper-engine (awww)
@@ -57,6 +81,33 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   DNS-storing de mesh niet blokkeert. Docs, spec en statuspagina-rollen bijgewerkt.
 
 ### Added
+- **Anubis-honeypot-jail en 444 op scannerpaden** (`modules/fail2ban.nix`,
+  `modules/ai-blocklist/default.nix`, `modules/nginx-wouter-resume.nix`). In vier dagen
+  446 honeypot-hits van 260 IP's en 10.595 probes naar `/.env`, `/.git`, `.sql` en
+  wp-config, die de bestaande jails misten: die kregen een 302 naar Authelia of de
+  Anubis-challenge met 200, en `nginx-scanner` matchte alleen 400/401/403/404.
+  - Nieuwe jail `anubis-honeypot`: één hit op de link in Anubis'
+    `<script type="ignore">`-blok is genoeg voor een week ban. Zoekmachines zijn bewust
+    **niet** uitgezonderd: ook Googlebot en bingbot volgen die link en worden geband.
+  - `nginx-scanner` matcht nu ook status 444 en elk dotfile-pad behalve
+    `/.well-known/` en `/.within.website/`.
+  - Sites antwoorden met 444 in plaats van 404 op dotfiles en scannerpaden
+    (`wp-config`, `xmlrpc.php`, `phpmyadmin`, `cgi-bin`, `actuator`, `owa`, ...).
+  - Anubis strenger: `DIFFICULTY` 4 → 5, challenge-cookie 7 dagen → 24 uur en een
+    expliciete DENY voor de AI/SEO-user-agents uit de ai-blocklist.
+  Zie `docs/fail2ban.md` en `docs/ai-blocklist.md`.
+- **Zoekmachines geweerd op alle sites en Prometheus-poort dicht.** Nieuwe optie
+  `services.aiBlocklist.searchBots` (Googlebot, bingbot, DuckDuckBot, Applebot, YandexBot,
+  Baiduspider, PetalBot, SeznamBot, Qwantbot, Sogou, Slurp) geeft elke crawler een 403 via een
+  eigen `map`, naast de AI-lijst. `robots.txt` blijft bereikbaar. Gevolg: de sites verdwijnen
+  uit de index; uit te zetten met `services.aiBlocklist.searchBots = [ ];`.
+  Daarnaast is TCP 9090 niet meer open in de firewall: de Prometheus-UI loopt via
+  `prometheus.toorren.net` (nginx → 127.0.0.1:9090) en Grafana praat via localhost.
+- **Opruimtimer voor DocuSeal pg_dump-kopieën** (`modules/docseal.nix`). De dump die vóór een
+  image-upgrade wordt gemaakt is een tijdelijk vangnet; `docseal-dump-cleanup.timer` verwijdert
+  dagelijks (met 1 uur jitter) `docseal-pre-*.dump` in `/data/external/docseal` dat ouder is
+  dan 7 dagen. Alleen op de bovenste map, niet-recursief, zodat de documenten in
+  `docuseal/` buiten schot blijven.
 - **vuln-radar: versiebewust CVE-dashboard op `vulns.toorren.net`** (`modules/vuln-radar.nix`,
   `modules/vuln-radar.py`, `docs/vuln-radar.md`). Leest een Nix+JSON-inventaris, matcht
   `dpkg`/`nix`/`upstream`-packages tegen Debian-/Ubuntu-trackers, NVD/vendor-changelogs en

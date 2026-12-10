@@ -1,0 +1,383 @@
+# ATAGTST - ATAG Thermostat Setback Test
+#
+# Doel: voorkomen dat de woning bij koud weer te ver afkoelt, zodat het
+# ochtendherstel binnen de capaciteit van de (beperkte) radiatoren blijft.
+#
+# Waarom: met alleen de begane grond open ligt de afgifte rond 7 kW. Bij
+# -2,5 °C buiten bleef de kamer op 19,5 °C steken terwijl het doel 20,5 °C was
+# (meting 23-11-2026). De ketel was niet de limiet: die stond op vol vermogen.
+# De oplossing is dus niet meer vermogen, maar minder diep wegzakken.
+#
+# Werking:
+#   - De nachtverlaging wordt bepaald door de verwachte minimumtemperatuur:
+#       > 5 °C        -> 16,0 °C   (huidig gedrag, zuinig)
+#       0 - 5 °C      -> 17,0 °C
+#       < 0 °C        -> 18,5 °C   (dan hoeft de ochtend maar ~2 K)
+#   - Bij koud weer start de verwarming 1-2 uur eerder dan de ingestelde
+#     ochtendtijd, in plaats van te wachten op de ATAG-regeling.
+#   - Elke ochtend wordt de hersteltijd gemeten (minuten tot doel - 0,5 °C);
+#     die waarde gaat via de Prometheus-integratie naar Grafana.
+#
+# Alle instellingen zijn helpers: aanpassen kan zonder de automaat te wijzigen.
+# Master-schakelaar: input_boolean.atagtst_enabled. Handmatig de thermostaat
+# verzetten zet de automaat 4 uur op pauze (override).
+
+input_boolean:
+  atagtst_enabled:
+    name: "ATAGTST Automaat aan"
+    icon: mdi:thermostat-auto
+    initial: true
+  atagtst_override:
+    name: "ATAGTST Handmatige override actief"
+    icon: mdi:hand-back-right
+    initial: false
+
+input_number:
+  atagtst_setback_warm:
+    name: "ATAGTST Setback warm (> 5 °C)"
+    min: 10
+    max: 21
+    step: 0.5
+    initial: 16
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer-low
+  atagtst_setback_koel:
+    name: "ATAGTST Setback koel (0-5 °C)"
+    min: 10
+    max: 21
+    step: 0.5
+    initial: 17
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer-low
+  atagtst_setback_koud:
+    name: "ATAGTST Setback koud (< 0 °C)"
+    min: 10
+    max: 21
+    step: 0.5
+    initial: 18.5
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer-low
+  atagtst_drempel_koel:
+    name: "ATAGTST Drempel koel"
+    min: -10
+    max: 20
+    step: 0.5
+    initial: 5
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer
+  atagtst_drempel_koud:
+    name: "ATAGTST Drempel koud"
+    min: -20
+    max: 10
+    step: 0.5
+    initial: 0
+    unit_of_measurement: "°C"
+    icon: mdi:snowflake
+  atagtst_ochtend_doel:
+    name: "ATAGTST Ochtenddoel"
+    min: 10
+    max: 25
+    step: 0.5
+    initial: 20.5
+    unit_of_measurement: "°C"
+    icon: mdi:thermostat
+  atagtst_vertrek_koel:
+    name: "ATAGTST Vervroeging koel"
+    min: 0
+    max: 240
+    step: 15
+    initial: 60
+    unit_of_measurement: min
+    icon: mdi:clock-fast
+  atagtst_vertrek_koud:
+    name: "ATAGTST Vervroeging koud"
+    min: 0
+    max: 240
+    step: 15
+    initial: 120
+    unit_of_measurement: min
+    icon: mdi:clock-fast
+  atagtst_herstel_minuten:
+    name: "ATAGTST Hersteltijd (minuten)"
+    min: 0
+    max: 360
+    step: 1
+    initial: 0
+    unit_of_measurement: min
+    icon: mdi:timer-outline
+
+input_datetime:
+  atagtst_nacht_start:
+    name: "ATAGTST Start nachtverlaging"
+    has_date: false
+    has_time: true
+    initial: "21:00:00"
+  atagtst_ochtend:
+    name: "ATAGTST Ochtendtijd"
+    has_date: false
+    has_time: true
+    initial: "07:00:00"
+  atagtst_meting_start:
+    name: "ATAGTST Start herstelmeting"
+    has_date: true
+    has_time: true
+
+timer:
+  atagtst_override:
+    name: "ATAGTST override"
+    duration: "04:00:00"
+
+template:
+  # Verwachte minimumtemperatuur voor vannacht: laagste 'templow' van vandaag
+  # en morgen uit de Buienradar-dagverwachting. Bewust de dagverwachting: die
+  # is robuuster dan de uurverwachting en de waarde mag gerust wat streng zijn.
+  - triggers:
+      - trigger: time_pattern
+        hours: "/3"
+      - trigger: homeassistant
+        event: start
+      - trigger: state
+        entity_id: weather.buienradar
+    actions:
+      - action: weather.get_forecasts
+        target:
+          entity_id: weather.buienradar
+        data:
+          type: daily
+        response_variable: fc
+    sensor:
+      - name: "ATAGTST Verwachte minimum temperatuur"
+        unique_id: atagtst_verwachte_min_temp
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        icon: mdi:snowflake-thermometer
+        state: >
+          {% set f = fc['weather.buienradar'].forecast %}
+          {{ (f[:2] | map(attribute='templow') | list | min) | round(1) }}
+
+  - sensor:
+      - name: "ATAGTST Setback doel"
+        unique_id: atagtst_setback_doel
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        icon: mdi:thermometer-low
+        state: >
+          {% set t = states('sensor.atagtst_verwachte_minimum_temperatuur') | float(states('sensor.buitentempsensor_temperature') | float(10)) %}
+          {% set koud = states('input_number.atagtst_drempel_koud') | float(0) %}
+          {% set koel = states('input_number.atagtst_drempel_koel') | float(5) %}
+          {{ states('input_number.atagtst_setback_koud') if t < koud
+             else (states('input_number.atagtst_setback_koel') if t < koel
+             else states('input_number.atagtst_setback_warm')) }}
+
+      - name: "ATAGTST Vervroeging (minuten)"
+        unique_id: atagtst_vertrek_minuten
+        unit_of_measurement: min
+        state_class: measurement
+        icon: mdi:clock-fast
+        state: >
+          {% set t = states('sensor.atagtst_verwachte_minimum_temperatuur') | float(states('sensor.buitentempsensor_temperature') | float(10)) %}
+          {% set koud = states('input_number.atagtst_drempel_koud') | float(0) %}
+          {% set koel = states('input_number.atagtst_drempel_koel') | float(5) %}
+          {% if t < koud %}{{ states('input_number.atagtst_vertrek_koud') | int }}
+          {% elif t < koel %}{{ states('input_number.atagtst_vertrek_koel') | int }}
+          {% else %}0{% endif %}
+
+      # Spiegelt de input_number zodat de waarde via de Prometheus-integratie
+      # in Grafana komt (input_number wordt niet geëxporteerd).
+      - name: "ATAGTST Hersteltijd"
+        unique_id: atagtst_hersteltijd
+        unit_of_measurement: min
+        state_class: measurement
+        icon: mdi:timer-outline
+        state: "{{ states('input_number.atagtst_herstel_minuten') | float(0) | round(0) | int }}"
+
+automation:
+  - id: atagtst_001
+    alias: "ATAGTST - Zet weersafhankelijke nachtverlaging"
+    description: >-
+      Zet het nachtsetpoint op basis van de verwachte minimumtemperatuur en
+      herbevestigt dat elke 20 minuten, omdat het ATAG-weekprogramma het
+      setpoint op vaste tijden terugzet.
+    triggers:
+      - trigger: time
+        at: input_datetime.atagtst_nacht_start
+      - trigger: time_pattern
+        minutes: "/20"
+      - trigger: homeassistant
+        event: start
+      - trigger: state
+        entity_id: input_boolean.atagtst_enabled
+        to: "on"
+      - trigger: state
+        entity_id: sensor.atagtst_setback_doel
+    conditions:
+      - condition: state
+        entity_id: input_boolean.atagtst_enabled
+        state: "on"
+      - condition: state
+        entity_id: input_boolean.atagtst_override
+        state: "off"
+      - condition: template
+        value_template: >-
+          {% set start = today_at(states('input_datetime.atagtst_nacht_start')) %}
+          {% set stop = today_at(states('input_datetime.atagtst_ochtend'))
+             - timedelta(minutes=states('sensor.atagtst_vervroeging_minuten') | int(0)) %}
+          {{ now() >= start or now() < stop }}
+      - condition: template
+        value_template: >-
+          {{ (state_attr('climate.atag_one', 'temperature') | float(0)) | round(1)
+             != (states('sensor.atagtst_setback_doel') | float(0)) | round(1) }}
+    actions:
+      - action: climate.set_temperature
+        target:
+          entity_id: climate.atag_one
+        data:
+          temperature: "{{ states('sensor.atagtst_setback_doel') | float(16) }}"
+    mode: single
+
+  - id: atagtst_002
+    alias: "ATAGTST - Vervroegde ochtendstart"
+    description: >-
+      Start de verwarming bij koud weer 1-2 uur vóór de ingestelde ochtendtijd,
+      zodat de kamer op tijd op temperatuur is ondanks de beperkte afgifte.
+    triggers:
+      - trigger: time_pattern
+        minutes: "/5"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.atagtst_enabled
+        state: "on"
+      - condition: state
+        entity_id: input_boolean.atagtst_override
+        state: "off"
+      - condition: template
+        value_template: >-
+          {% set wake = today_at(states('input_datetime.atagtst_ochtend')) %}
+          {% set start = wake - timedelta(minutes=states('sensor.atagtst_vervroeging_minuten') | int(0)) %}
+          {{ now() >= start and now() < wake }}
+    actions:
+      # Eerste keer vandaag: meting starten en oude hersteltijd wissen.
+      - if:
+          - condition: template
+            value_template: >-
+              {{ states('input_datetime.atagtst_meting_start')[:10] != now().date() | string }}
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.atagtst_herstel_minuten
+            data:
+              value: 0
+          - action: input_datetime.set_datetime
+            target:
+              entity_id: input_datetime.atagtst_meting_start
+            data:
+              datetime: "{{ now() }}"
+      # Alleen zetten als de kamer nog onder doel zit; de meting hierboven
+      # start ook als ATAG zelf al heeft voorverwarmd.
+      - if:
+          - condition: template
+            value_template: >-
+              {{ (state_attr('climate.atag_one', 'temperature') | float(0))
+                 < (states('input_number.atagtst_ochtend_doel') | float(20.5)) - 0.1 }}
+        then:
+          - action: climate.set_temperature
+            target:
+              entity_id: climate.atag_one
+            data:
+              temperature: "{{ states('input_number.atagtst_ochtend_doel') | float(20.5) }}"
+    mode: single
+
+  - id: atagtst_003
+    alias: "ATAGTST - Meet hersteltijd tot doel bereikt"
+    description: >-
+      Legt vast hoeveel minuten het na de ochtendstart duurde voordat de kamer
+      het doel binnen 0,5 °C bereikte. Waarde gaat naar Prometheus/Grafana.
+    triggers:
+      - trigger: state
+        entity_id: sensor.atag_one_kamer_temp
+    conditions:
+      - condition: state
+        entity_id: input_boolean.atagtst_enabled
+        state: "on"
+      - condition: template
+        value_template: >-
+          {% set s = states('input_datetime.atagtst_meting_start') %}
+          {{ s not in ['unknown', 'unavailable', ''] and s[:10] == now().date() | string }}
+      - condition: template
+        value_template: >-
+          {% set s = states('input_datetime.atagtst_meting_start') | as_datetime %}
+          {{ s is not none and now() >= s and now() <= s + timedelta(hours=4) }}
+      - condition: template
+        value_template: >-
+          {{ states('input_number.atagtst_herstel_minuten') | float(0) == 0 }}
+      - condition: template
+        value_template: >-
+          {{ states('sensor.atag_one_kamer_temp') | float(0)
+             >= (states('input_number.atagtst_ochtend_doel') | float(20.5)) - 0.5 }}
+    actions:
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.atagtst_herstel_minuten
+        data:
+          value: >-
+            {% set s = states('input_datetime.atagtst_meting_start') | as_datetime %}
+            {{ [1, ((now() - s).total_seconds() / 60) | round(0) | int] | max }}
+    mode: single
+
+  - id: atagtst_004
+    alias: "ATAGTST - Handmatige override 4 uur"
+    description: >-
+      Verzet iemand de thermostaat zelf (app/UI), dan pauzeert de automaat
+      4 uur. Zo blijft een bewuste handeling staan in plaats van direct
+      overschreven te worden.
+    triggers:
+      - trigger: state
+        entity_id: climate.atag_one
+        attribute: temperature
+    conditions:
+      - condition: state
+        entity_id: input_boolean.atagtst_enabled
+        state: "on"
+      - condition: template
+        value_template: "{{ trigger.to_state.context.user_id is not none }}"
+    actions:
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.atagtst_override
+      - action: timer.start
+        target:
+          entity_id: timer.atagtst_override
+      - action: persistent_notification.create
+        data:
+          title: "ATAGTST gepauzeerd"
+          message: >-
+            Thermostaat handmatig aangepast naar
+            {{ trigger.to_state.attributes.temperature }} °C.
+            De automaat staat 4 uur op pauze.
+          notification_id: atagtst_override
+    mode: single
+
+  - id: atagtst_005
+    alias: "ATAGTST - Override opheffen"
+    description: "Beëindigt de pauze na 4 uur, of direct als de automaat uitgaat."
+    triggers:
+      - trigger: event
+        event_type: timer.finished
+        event_data:
+          entity_id: timer.atagtst_override
+      - trigger: state
+        entity_id: input_boolean.atagtst_enabled
+        to: "off"
+    actions:
+      - action: timer.cancel
+        target:
+          entity_id: timer.atagtst_override
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.atagtst_override
+      - action: persistent_notification.dismiss
+        data:
+          notification_id: atagtst_override
+    mode: single

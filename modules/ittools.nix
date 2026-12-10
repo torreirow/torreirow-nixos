@@ -1,5 +1,33 @@
 { config, pkgs, ... }:
 
+let
+  # Proxy-instellingen die elke it-tools-location deelt.
+  proxyHeaders = ''
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  '';
+
+  # Alles wat de SPA nodig heeft om te starten en te blijven draaien: hashed
+  # JS/CSS, de service worker, favicons, de optionele JSON/markdown-config en de
+  # figlet-fonts. Bewust ZONDER auth_request.
+  #
+  # Reden: it-tools laadt ~460 tool- en icoonchunks lazy en draait achter een
+  # service worker. Valt de Authelia-sessie weg (inactivity = 5m), dan gaf
+  # auth_request op elke chunk een 401 -> 302 naar de portal. De service worker
+  # cachet dat HTML-antwoord onder de .js-URL (CacheFirst met statuses 0/200),
+  # de import mislukt, en de app antwoordt daarop met window.location.reload():
+  # een oneindige refresh-lus, ook nadat je opnieuw bent ingelogd. De documenten
+  # zelf (/) blijven wel achter Authelia.
+  staticLocation = {
+    proxyPass = "http://127.0.0.1:8085";
+    proxyWebsockets = false;
+    extraConfig = proxyHeaders;
+  };
+in
 {
   # Enable OCI container support (compatible with Docker)
   virtualisation.oci-containers = {
@@ -47,12 +75,22 @@
         auth_request /authelia;
         error_page 401 = @authelia_portal;
 
-        proxy_http_version 1.1;
-        proxy_set_header Connection "";
+        ${proxyHeaders}
+      '';
+    };
 
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+    # Statische build-output: zie de toelichting bij staticLocation hierboven.
+    # Dubbele backslashes: in een Nix-string wordt "\\." één regex-escape "\.".
+    locations."~ ^/(assets/|figlet-fonts/|sw\\.js|workbox-[^/]+\\.js|manifest\\.webmanifest|favicon[^/]*|apple-touch-icon\\.png|android-chrome-[^/]+|safari-pinned-tab\\.svg|(tools-filter|tools-settings|external-tools)\\.json|home\\.custom\\.md)" =
+      staticLocation;
+
+    # De service worker moet altijd vers uit de browser komen, anders blijft een
+    # oude sw.js (met oude precache-manifest) hangen en komt een nieuwe build er
+    # niet door.
+    locations."= /sw.js" = staticLocation // {
+      extraConfig = ''
+        ${proxyHeaders}
+        add_header Cache-Control "no-store" always;
       '';
     };
 

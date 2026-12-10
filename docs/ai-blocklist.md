@@ -13,6 +13,18 @@ Module: `modules/ai-blocklist/` (`default.nix` + `update-ai-blocklist.py`), site
   - `robots.json` — cache van de laatst geslaagde lijst
 - Per site: `location = /robots.txt` (alias naar het gegenereerde bestand, ook bereikbaar voor
   AI-bots) en `if ($ai_bot) { return 403; }` in `/` en de `extraLocations`.
+- Per site ook `probeLocations`: `return 444` voor dotfiles (`/.env`, `/.git/...`,
+  `/.aws/...`) en bekende scannerpaden (`wp-config`, `xmlrpc.php`, `phpmyadmin`, `cgi-bin`,
+  `actuator`, `owa`, ...). `/.well-known/` en `/.within.website/` (Anubis) blijven vrij via een
+  negatieve lookahead. Sinds 2026-12-10; de 444's tellen mee in de fail2ban-jail
+  `nginx-scanner` (zie `docs/fail2ban.md`).
+- **Zoekmachines** (`services.aiBlocklist.searchBots`, standaard Googlebot, bingbot,
+  DuckDuckBot, Applebot, YandexBot, Baiduspider, PetalBot, SeznamBot, Qwantbot, Sogou en
+  Slurp) krijgen op elke site 403. Die staan niet in de ai.robots.txt-bronlijst, dus de module
+  zet een eigen `map $http_user_agent $search_bot` in `commonHttpConfig`; de dagelijkse update
+  overschrijft alleen `ai-bots-map.conf`. Gevolg: de sites verdwijnen uit de index. Uitzetten:
+  `services.aiBlocklist.searchBots = [ ];`. `robots.txt` blijft voor ze bereikbaar (eigen
+  location, buiten de blokkade).
 - Per site `allowAgents = [ ... ]`: die bots krijgen op díe site geen 403 en geen Disallow in
   `robots.txt`. De module zet daarvoor in `commonHttpConfig` een afgeleide map
   `$ai_bot_<vhost>` (`default $ai_bot;` + de vrijgegeven namen → `0`) en de site toetst die
@@ -28,8 +40,10 @@ Module: `modules/ai-blocklist/` (`default.nix` + `update-ai-blocklist.py`), site
 | toorren.net               | ja      | nee     | `~ \.php$`, `~* ^/errors/.*\.png$`                 |
 | wereldvanbegrip.nl        | ja      | nee     |                                                   |
 | cckafe.com                | nee     | nee     | `allowAgents`: facebookexternalhit; asset-regexen |
+| test.cckafe.com           | nee     | **ja**  | asset-regexen                                     |
 | boaz.toorren.net          | nee     | **ja**  | `X-Robots-Tag: noindex, nofollow`                 |
 | cv-jolijn.toorren.net     | nee     | **ja**  | `X-Robots-Tag: noindex, nofollow`                 |
+| noraly.toorren.net        | nee     | **ja**  | `X-Robots-Tag: noindex, nofollow`                 |
 | wouter-resume.toorren.net | nee     | **ja**  | `X-Robots-Tag: noindex, nofollow`                 |
 | grainwork.dutchyland.net  | nee     | nee     | publieke paden (`/welkom/`, assets)               |
 
