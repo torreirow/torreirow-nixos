@@ -751,6 +751,12 @@ def render_html(state, query):
       <div><b>{c['total']}</b><span>totaal</span></div>
     </div>
     {('<p class="error">Bronfouten:<ul>' + errors + '</ul></p>') if errors else ''}
+    <p class="legend">
+      <b>critical/high/medium/low</b>: ernst volgens de bron (Debian-urgency, CVSS of vendor) ·
+      <b>KEV</b>: staat in CISA's lijst van actief geëxploiteerde CVE's ·
+      <b>totaal</b>: aantal CVE's met installed &lt; fixed ·
+      <b>onbekend</b>: geen fixed version of bron gevonden, dus niet te beoordelen.
+    </p>
     {''.join(rows) if rows else '<p>Geen assets of nog geen data.</p>'}
     """
     return f"""<!doctype html><html lang="nl"><head><meta charset="utf-8">
@@ -764,6 +770,8 @@ th,td{{text-align:left;padding:.4rem .6rem;border-bottom:1px solid #2c3a47;verti
 .cards{{display:flex;gap:1rem;flex-wrap:wrap;margin:1rem 0}}
 .cards div{{background:#202d3a;border:1px solid #2c3a47;border-radius:6px;padding:.6rem 1rem;min-width:90px}}
 .cards b{{display:block;font-size:1.6rem}} .cards span{{color:#8fa3b5}}
+.legend{{font-size:.8rem;color:#8fa3b5;margin:-.4rem 0 1.2rem;max-width:60rem}}
+.legend b{{color:#c3d1de;font-weight:600}}
 .sev{{display:inline-block;min-width:5.5rem;font-size:.75rem;text-transform:uppercase}}
 .critical{{color:#ff6b6b}} .high,.major,.important{{color:#ffb347}} .medium,.moderate{{color:#ffe066}} .low,.minor{{color:#9ad0ff}}
 .kev{{background:#7a1f1f;color:#ffd7d7;border-radius:3px;padding:0 .3rem;font-size:.7rem}}
