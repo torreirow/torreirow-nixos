@@ -230,6 +230,62 @@ class PhpPrecedenceTests(unittest.TestCase):
             VR.vulnix_match = old_vulnix
 
 
+def _state():
+    def pkg(name, cves):
+        return {"source": "nix", "package": name, "installed": "1.0", "status": "affected", "cves": cves}
+
+    def cv(cve, sev, kev=False):
+        return {"asset": "x", "package": "x", "source": "nix", "installed": "1.0", "cve": cve,
+                "fixed": "1.1", "severity": sev, "title": "", "link": "", "kev": kev,
+                "esm_required": False, "context": []}
+
+    return {
+        "results": [
+            {"name": "lobos", "os": "nixos", "release": "26.11", "esm": False,
+             "packages": [pkg("openssl", [cv("CVE-2026-1", "low"), cv("CVE-2026-2", "high", True)])]},
+            {"name": "test-debian", "os": "debian", "release": "trixie", "esm": False,
+             "packages": [pkg("linux", [cv("CVE-2026-3", "not yet assigned")])]},
+        ],
+        "unknown": 0,
+        "errors": [],
+        "last_refresh": "2026-12-10T00:00:00+00:00",
+    }
+
+
+class RenderTests(unittest.TestCase):
+    def test_test_assets_hidden_by_default(self):
+        html = VR.render_html(_state(), {})
+        self.assertNotIn("test-debian", html)
+        self.assertIn("lobos", html)
+        self.assertIn("Test-assets verborgen", html)
+        self.assertIn("<b>0</b><span>geen prioriteit</span>", html)  # tegel telt alleen zichtbare assets
+
+    def test_test_assets_shown_with_query(self):
+        html = VR.render_html(_state(), {"test": ["1"]})
+        self.assertIn("test-debian", html)
+        self.assertNotIn("Test-assets verborgen", html)
+
+    def test_counts_exclude_test_assets(self):
+        c = VR.counts([a for a in _state()["results"] if not VR.is_test_asset(a["name"])])
+        self.assertEqual(c["total"], 2)
+        self.assertEqual(c["low"], 1)
+        self.assertEqual(c["high"], 1)
+        self.assertEqual(c["kev"], 1)
+        self.assertEqual(c["priority"], 0)
+        c_all = VR.counts(_state()["results"])
+        self.assertEqual(c_all["priority"], 1)
+
+    def test_not_yet_assigned_is_geen_prioriteit(self):
+        self.assertEqual(VR.severity_label("not yet assigned"), "geen prioriteit")
+        html = VR.render_html(_state(), {"test": ["1"]})
+        self.assertIn("geen prioriteit", html)
+
+    def test_severity_filter_accepts_dutch_label(self):
+        html = VR.render_html(_state(), {"test": ["1"], "severity": ["geen prioriteit"]})
+        self.assertIn("CVE-2026-3", html)
+        self.assertNotIn("CVE-2026-1", html)
+
+
 class CacheTests(unittest.TestCase):
     def test_second_fetch_uses_cache(self):
         import tempfile

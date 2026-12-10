@@ -123,6 +123,19 @@ def severity_rank(sev):
     return {"critical": 0, "major": 1, "important": 1, "high": 1, "medium": 2, "moderate": 2, "minor": 3, "low": 3}.get((sev or "").lower(), 9)
 
 
+SEV_LABELS = {"not yet assigned": "geen prioriteit"}
+
+
+def severity_label(sev):
+    """Weergavenaam voor een severity; Debian's 'not yet assigned' is geen ernst."""
+    sev = (sev or "").strip()
+    return SEV_LABELS.get(sev.lower(), sev or "unknown")
+
+
+def is_test_asset(name):
+    return (name or "").lower().startswith("test-")
+
+
 def make_result(asset, pkg, source, installed, cve, fixed, severity, title, link, **extra):
     item = {
         "asset": asset,
@@ -674,7 +687,8 @@ def refresh_loop():
 # --- rendering -------------------------------------------------------------
 
 def counts(results):
-    c = {"critical": 0, "high": 0, "medium": 0, "low": 0, "unknown": 0, "kev": 0, "total": 0}
+    c = {"critical": 0, "high": 0, "medium": 0, "low": 0, "unknown": 0,
+         "priority": 0, "kev": 0, "total": 0}
     for asset in results:
         for package in asset["packages"]:
             for item in package["cves"]:
@@ -688,6 +702,8 @@ def counts(results):
                     c["medium"] += 1
                 elif sev in ("low", "minor"):
                     c["low"] += 1
+                elif sev == "not yet assigned":
+                    c["priority"] += 1
                 else:
                     c["unknown"] += 1
                 if item.get("kev"):
@@ -696,8 +712,13 @@ def counts(results):
 
 
 def render_html(state, query):
-    results = state["results"]
+    show_test = bool(query.get("test", [""])[0])
+    all_results = state["results"]
+    results = all_results if show_test else [a for a in all_results if not is_test_asset(a["name"])]
+    hidden_test = len(all_results) - len(results)
     severity_filter = (query.get("severity", [""])[0] or "").lower()
+    if severity_filter in ("geen prioriteit", "geenprioriteit"):
+        severity_filter = "not yet assigned"
     asset_filter = (query.get("asset", [""])[0] or "")
     c = counts(results)
     rows = []
@@ -715,7 +736,7 @@ def render_html(state, query):
                     "<a href='{link}'>{cve}</a> "
                     "<span class='muted'>fixed {fixed}</span>"
                     "{kev}{ctx}</li>".format(
-                        sev=html.escape((i.get("severity") or "unknown")),
+                        sev=html.escape(severity_label(i.get("severity"))),
                         link=html.escape(i.get("link") or "#"),
                         cve=html.escape(i["cve"]),
                         fixed=html.escape(i.get("fixed") or "onbekend"),
@@ -747,13 +768,18 @@ def render_html(state, query):
       <div><b>{c['critical']}</b><span>critical</span></div>
       <div><b>{c['high']}</b><span>high</span></div>
       <div><b>{c['medium']}</b><span>medium</span></div>
+      <div><b>{c['low']}</b><span>low</span></div>
       <div><b>{c['kev']}</b><span>KEV</span></div>
+      <div><b>{c['priority']}</b><span>geen prioriteit</span></div>
       <div><b>{c['total']}</b><span>totaal</span></div>
     </div>
+    {('<p class="muted">Test-assets verborgen · <a href="?test=1">toon ze</a></p>') if hidden_test else ''}
+    {('<p class="muted"><a href="?">verberg test-assets</a></p>') if show_test else ''}
     {('<p class="error">Bronfouten:<ul>' + errors + '</ul></p>') if errors else ''}
     <p class="legend">
       <b>critical/high/medium/low</b>: ernst volgens de bron (Debian-urgency, CVSS of vendor) ·
       <b>KEV</b>: staat in CISA's lijst van actief geëxploiteerde CVE's ·
+      <b>geen prioriteit</b>: de bron kent nog geen urgentie toe (bij kernel-CVE's bijna altijd) ·
       <b>totaal</b>: aantal CVE's met installed &lt; fixed ·
       <b>onbekend</b>: geen fixed version of bron gevonden, dus niet te beoordelen.
     </p>
@@ -772,7 +798,7 @@ th,td{{text-align:left;padding:.4rem .6rem;border-bottom:1px solid #2c3a47;verti
 .cards b{{display:block;font-size:1.6rem}} .cards span{{color:#8fa3b5}}
 .legend{{font-size:.8rem;color:#8fa3b5;margin:-.4rem 0 1.2rem;max-width:60rem}}
 .legend b{{color:#c3d1de;font-weight:600}}
-.sev{{display:inline-block;min-width:5.5rem;font-size:.75rem;text-transform:uppercase}}
+.sev{{display:inline-block;min-width:8rem;font-size:.75rem;text-transform:uppercase}}
 .critical{{color:#ff6b6b}} .high,.major,.important{{color:#ffb347}} .medium,.moderate{{color:#ffe066}} .low,.minor{{color:#9ad0ff}}
 .kev{{background:#7a1f1f;color:#ffd7d7;border-radius:3px;padding:0 .3rem;font-size:.7rem}}
 .error{{color:#ffb3b3}} ul{{margin:.2rem 0 .2rem 1.1rem;padding:0}}

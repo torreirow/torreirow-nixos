@@ -89,6 +89,12 @@ eigen versies aan. Het is een snapshot van de gedeclareerde configuratie, geen r
 | `test-upstream` | nginx 1.30.7 → 0; PHP 8.3.36 → 13 |
 | `test-debian` | PHP 8.3.37 → 0; Apache 2.4.67 → 36; kernel 6.12.74 → achter |
 
+Assets met een naam die met `test-` begint staan niet op de pagina en tellen niet mee in de
+kaarten; `?test=1` toont ze wel. In `/vulns.json` staan ze altijd.
+
+`Debian-urgency: not yet assigned` wordt als **geen prioriteit** getoond en apart geteld; dat is
+geen ernst maar een nog niet ingevulde triage (bij kernel-CVE's bijna altijd het geval).
+
 ## Onderhoud
 
 - Verversen: elke 6 uur; de pagina toont `last_refresh`.
