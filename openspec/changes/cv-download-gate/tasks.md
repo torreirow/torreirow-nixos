@@ -50,6 +50,9 @@
   - releasen.
 
   Verificatie: in de browser levert "Download CV" de PDF, en het directe PDF-pad geeft 404.
+  (2026-12-10: release gedaan. Via de backend: PDF 404, `/download` zonder token 403, knop live.
+  Commits 636b48d en 23caa1c in cv-jolijn; die tweede is het eerdere werk aan de PDF-export.
+  Browsertest nog open.)
 
 ## 3. noraly naar malandro (D3, D5)
 
