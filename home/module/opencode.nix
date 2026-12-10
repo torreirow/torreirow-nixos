@@ -74,10 +74,15 @@
         }
       '';
     };
+    # embeddingUseTaskPrefixes: 3.x zet dit standaard aan; de shards uit 2.x zijn zonder prefixes
+    # gemaakt en hebben geen fingerprint, dus 3.x weigert dan elke write ("embedding config
+    # mismatch", sinds de auto-update van @latest op 2026-12-07). Uit = oude vectors blijven geldig,
+    # geen re-embed nodig.
     xdg.configFile."opencode/opencode-mem.jsonc".text = ''
       {
         "opencodeProvider": "opencode-go",
-        "opencodeModel": "inherit"
+        "opencodeModel": "inherit",
+        "embeddingUseTaskPrefixes": false
       }
     '';
     xdg.configFile."opencode/dcp.jsonc".text = ''
