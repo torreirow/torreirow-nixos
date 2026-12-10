@@ -33,7 +33,7 @@
 
 - [x] 2.1 (gebruiker) De URL van cv-jolijn toevoegen aan de bestaande Cap-key `a9194a3d45`
   (D2: één key, secret `cap-cv-secret.age`). Gedaan op 2026-12-10.
-- [ ] 2.2 `modules/nginx-cv-jolijn.nix` en `modules/cv-download.nix`:
+- [x] 2.2 `modules/nginx-cv-jolijn.nix` en `modules/cv-download.nix`:
   - een broker-site `cv-jolijn` op 8788 (secret `cap-cv-secret`), met de PDF-map `/var/www/cv-jolijn/uploads` en één PDF
     (de naam uit 2.4);
   - op de backend `location = /download` naar de broker, met `client_max_body_size 8k` en

@@ -2,12 +2,23 @@
 
 # CV-site van Jolijn, achter dezelfde Anubis-browsercontrole als de
 # Wouter-CV. De publieke vhost proxyt naar Anubis; de statische site staat
-# alleen op een lokale backend-vhost.
+# alleen op een lokale backend-vhost. De CV-PDF alleen via de Cap-broker
+# (POST /download, modules/cv-download.nix); direct /uploads/*.pdf geeft 404.
 let
   backendPort = 8183;
   anubisPort = 9302;
+  brokerPort = 8788;
 in
 {
+  imports = [ ./cv-download.nix ];
+
+  toorren.cvDownload.sites.cv-jolijn = {
+    port = brokerPort;
+    pdfDir = "/var/www/cv-jolijn/uploads";
+    # Gegenereerd door pdf.sh bij release.sh (repo jolijn-cv/cv-jolijn).
+    pdfs.en = "cv-jolijn-van-der-toorren.pdf";
+  };
+
   services.anubis.instances."cv-jolijn" = {
     settings = {
       BIND = "127.0.0.1:${toString anubisPort}";
@@ -49,6 +60,20 @@ in
 
       locations."/" = {
         tryFiles = "$uri $uri/ =404";
+      };
+
+      # CV-PDF alleen via de broker (Cap-token verplicht).
+      locations."= /download" = {
+        proxyPass = "http://127.0.0.1:${toString brokerPort}";
+        extraConfig = ''
+          client_max_body_size 8k;
+          add_header Cache-Control "no-store";
+        '';
+      };
+
+      # Geen directe toegang tot de PDF's in uploads/ (alleen de CV staat daar).
+      locations."~* ^/uploads/.*\\.pdf$" = {
+        return = "404";
       };
 
       # Relatieve redirects: de backend luistert op een interne poort, die
