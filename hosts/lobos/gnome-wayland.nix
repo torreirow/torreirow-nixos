@@ -80,6 +80,21 @@ in
       };
     };
   };
+  # De greeter-user (uid 989) kreeg via de globale user-sockets ook pipewire + wireplumber. Na het
+  # inloggen bleef de dbus-daemon van dbus-run-session als wees in de greeter-sessie hangen,
+  # waardoor user@989 (met wireplumber) de hele dag naast de eigen wireplumber bleef draaien en
+  # om ALSA/bluez/camera vocht ("File exists", "Already Exists"). Zie docs/login-greeter.md.
+  # 1. Geen audiostack voor systeemgebruikers (uid < 1000); extra Condition naast !root.
+  systemd.user.sockets = lib.genAttrs [ "pipewire" "pipewire-pulse" ]
+    (_: { unitConfig.ConditionUser = "!@system"; });
+  systemd.user.services = lib.genAttrs [ "pipewire" "pipewire-pulse" "wireplumber" ]
+    (_: { unitConfig.ConditionUser = "!@system"; });
+  # 2. Restprocessen van de greeter opruimen als zijn sessie sluit; alleen voor `greeter`,
+  #    processen van andere gebruikers (tmux e.d.) blijven staan.
+  services.logind.settings.Login = {
+    KillUserProcesses = true;
+    KillOnlyUsers = [ "greeter" ];
+  };
   services.gnome.gnome-settings-daemon.enable = true;
   services.gnome.gnome-keyring.enable = true;  # Voor VPN/WiFi secrets (NetworkManager)
   programs.xwayland.enable = true;

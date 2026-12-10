@@ -60,6 +60,24 @@ en het externe scherm. Bevindingen:
   `wlr-randr --output eDP-1 --off` het laptopscherm uitzet als er meer dan één scherm aan staat.
   cage 0.3 ondersteunt wlr-output-management. Faalt wlr-randr, dan start ReGreet toch.
 
+## Greeter-processen na het inloggen
+
+Gevonden 2026-12-10: de greeter-user (uid 989) startte via de globale user-sockets ook pipewire +
+wireplumber. Na de login bleef de `dbus-daemon` van `dbus-run-session` als wees in de
+greeter-sessie (`session-N.scope`, "abandoned"); met `KillUserProcesses=false` bleef de sessie op
+"closing" en `user@989` met wireplumber de hele dag draaien, naast de eigen wireplumber. Gevolg:
+gevecht om ALSA/bluez/camera (`api.alsa.acp.device … File exists`,
+`GattManager1.RegisterApplication … Already Exists`).
+
+Fix (`hosts/lobos/gnome-wayland.nix`):
+- `ConditionUser=!@system` op `pipewire`/`pipewire-pulse` (socket + service) en `wireplumber`:
+  geen audiostack voor uid < 1000.
+- logind `KillUserProcesses=true` met `KillOnlyUsers=greeter`: alleen greeter-restanten worden
+  opgeruimd; processen van andere gebruikers blijven staan. logind leest dit pas na een reboot.
+
+Controle: na inloggen `loginctl list-sessions` → geen greeter-sessie meer, en
+`systemctl status user@989.service` → inactive.
+
 ## Valkuilen
 
 - **Switch toont de nieuwe greeter niet.** `greetd.service` heeft `X-RestartIfChanged=false` (zodat een
