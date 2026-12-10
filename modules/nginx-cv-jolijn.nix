@@ -62,6 +62,11 @@ in
         tryFiles = "$uri $uri/ =404";
       };
 
+      # /cv/ is alleen de printbron voor pdf.sh; die pagina hoort niet publiek.
+      locations."^~ /cv" = {
+        return = "404";
+      };
+
       # CV-PDF alleen via de broker (Cap-token verplicht).
       locations."= /download" = {
         proxyPass = "http://127.0.0.1:${toString brokerPort}";
