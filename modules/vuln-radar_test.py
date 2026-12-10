@@ -201,6 +201,35 @@ class OpensslTests(unittest.TestCase):
         self.assertEqual(unknown, 0)
 
 
+class PhpPrecedenceTests(unittest.TestCase):
+    def test_php_changelog_wins_over_vulnix(self):
+        deps = {
+            "debian": {}, "nginx": {}, "apache": {}, "openssl": {},
+            "php": {"CVE-2026-7": {"8.5": "8.5.14"}},
+        }
+        asset = {"os": "nixos", "release": "26.11", "_name": "test",
+                 "nix": {"php": "8.5.13"}}
+        res, unknown, _ = VR.match_asset(asset, deps, {})
+        self.assertEqual([r["cve"] for r in res], ["CVE-2026-7"])
+        self.assertEqual(unknown, 0)
+
+    def test_php_falls_back_to_vulnix_without_changelog(self):
+        deps = {
+            "debian": {}, "php": {}, "nginx": {}, "apache": {}, "openssl": {},
+        }
+        asset = {"os": "nixos", "release": "26.11", "_name": "test",
+                 "nix": {"php": "8.5.13"}}
+        old_vulnix = VR.vulnix_match
+        VR.vulnix_match = lambda *args: [
+            VR.make_result("test", "php", "nix", "8.5.13", "CVE-2022-4455", None, "unknown", "", "")
+        ]
+        try:
+            res, _, _ = VR.match_asset(asset, deps, {})
+            self.assertEqual([r["cve"] for r in res], ["CVE-2022-4455"])
+        finally:
+            VR.vulnix_match = old_vulnix
+
+
 class CacheTests(unittest.TestCase):
     def test_second_fetch_uses_cache(self):
         import tempfile

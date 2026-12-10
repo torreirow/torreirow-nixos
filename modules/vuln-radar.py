@@ -534,13 +534,23 @@ def match_asset(asset, deps, contexts):
         else:
             unknown += 1
     for pkg, installed in (asset.get("nix") or {}).items():
+        pkg_l = pkg.lower()
         res = None
-        if pkg.lower().startswith("openssl"):
+        unk = 0
+        if pkg_l.startswith("openssl"):
             res = openssl_match(asset, pkg, installed, deps["openssl"], contexts)
+        elif pkg_l.startswith("php") and deps["php"]:
+            # Changelog-data gaat vóór vulnix: vulnix kent alleen CVE-ids zonder fixed
+            # version en matcht op naam, wat valse treffers geeft (php-calendar, php-imap).
+            res, unk = upstream_match(
+                asset, pkg, installed, deps["php"], {}, {}, contexts, source="nix"
+            )
         if res is None and asset.get("os") == "nixos":
             res = vulnix_match(asset, pkg, installed, contexts)
+            unk = 0
         if res is not None:
             out += res
+            unknown += unk
             continue
         res, unk = upstream_match(
             asset, pkg, installed, deps["php"], deps["nginx"], deps["apache"], contexts,
