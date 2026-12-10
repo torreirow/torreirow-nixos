@@ -33,6 +33,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `PartOf=juicefs-immich.service`, zodat een mount-restart Immich mee herstart.
 
 ### Changed
+- **CV-sites: PDF-download alleen via de Cap-broker, noraly naar malandro**
+  (`modules/cv-download.nix`, `modules/nginx-noraly.nix`, `modules/nginx-cv-jolijn.nix`).
+  - De downloadbroker is generiek, met één instantie per site.
+  - wouter-resume, cv-jolijn en noraly leveren hun CV-PDF alleen na een server-side
+    geverifieerd Cap-token. Het directe PDF-pad geeft 404.
+  - noraly.toorren.net verhuist van Cloudflare Pages naar malandro, achter Anubis. Zie
+    `docs/cv-sites.md`.
 - **Container-images bijgewerkt (Diun-signalen van 2026-12-03)** (`modules/cap.nix`,
   `modules/docseal.nix`). Tag-gebaseerd (pull + restart): bentopdf 1.31.9, wallos 5.13.0,
   signal-cli, valkey 9-alpine, mosquitto 2.1.4, zigbee2mqtt 2.14.4, paperless-ngx 3.5.1

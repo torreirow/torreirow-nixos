@@ -41,6 +41,7 @@ let
     "mailer.toorren.net"
     "mails.toorren.net"
     "markmysteps.toorren.net"
+    "noraly.toorren.net"
     "nxc.toorren.net"
     "onzeovereenkomst.wereldvanbegrip.nl"
     "opsknight.toorren.net"

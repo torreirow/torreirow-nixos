@@ -28,40 +28,17 @@ let
   anubisPort = 9301;
 in
 {
-  # Cap key-secret van site key a9194a3d45 (agenix; nooit plaintext in de repo).
-  age.secrets.cap-cv-secret = {
-    file = ../secrets/cap-cv-secret.age;
-    path = "/run/secrets/cap-cv-secret";
-    owner = "cv-download";
-    group = "cv-download";
-    mode = "0400";
-  };
+  imports = [ ./cv-download.nix ];
 
-  users.groups.cv-download = { };
-  users.users.cv-download = {
-    isSystemUser = true;
-    group = "cv-download";
-    # /run/keys (waar agenix de secrets neerzet) is root:keys 0750.
-    extraGroups = [ "keys" ];
-  };
-
-  systemd.services.cv-download = {
-    description = "CV-downloadbroker (Cap siteverify)";
-    wantedBy = [ "multi-user.target" ];
-    after = [ "network-online.target" ];
-    wants = [ "network-online.target" ];
-    serviceConfig = {
-      ExecStart = "${pkgs.python3}/bin/python3 ${./cv-download-broker.py}";
-      User = "cv-download";
-      Group = "cv-download";
-      Restart = "on-failure";
-      RestartSec = 2;
-      NoNewPrivileges = true;
-      PrivateTmp = true;
-      ProtectSystem = "strict";
-      ProtectHome = true;
-      ReadOnlyPaths = [ "/var/www/cv-wouter/uploads" ];
-      RestrictAddressFamilies = [ "AF_INET" "AF_INET6" "AF_UNIX" ];
+  # Downloadbroker (modules/cv-download.nix). serviceName blijft "cv-download",
+  # zodat unitnaam en logs gelijk blijven aan vóór de generalisatie.
+  toorren.cvDownload.sites.wouter = {
+    serviceName = "cv-download";
+    port = brokerPort;
+    pdfDir = "/var/www/cv-wouter/uploads";
+    pdfs = {
+      nl = "cv-wouter-van-der-toorren-nl.pdf";
+      en = "cv-wouter-van-der-toorren-en.pdf";
     };
   };
 
