@@ -23,7 +23,7 @@
 - [x] 3b.1 Vendor `wayle-wallpaper` 0.1.3 in de fork onder `patches/wayle-wallpaper/` met `[patch.crates-io]` in de root-`Cargo.toml`; verifieer met `cargo metadata` dat `wayle-wallpaper` uit het pad komt
 - [x] 3b.2 Fix in de gevendorde crate (design.md, beslissing 6): `register_monitor` zet bij actieve cycling meteen het plaatje, en de output-watcher tekent een nieuw scherm direct (met retry); verifieer met `cargo test -p wayle-wallpaper` en `cargo check -p wayle-shell`
 - [x] 3b.3 Bouw wayle met de lokale fork (`nix build --override-input wayle-src git+file://…`), werk de `fetchCargoVendor`-hash in `overlays/wayle.nix` bij, en verifieer dat de build slaagt
-- [ ] 3b.4 Na commit/push van de fork (door Wouter) en `nix flake update wayle-src` + switch: verifieer dat het externe scherm na opnieuw aansluiten van het dock binnen een paar seconden een plaatje uit `biblical` toont (`awww query`)
+- [x] 3b.4 Na commit/push van de fork (door Wouter) en `nix flake update wayle-src` + switch: verifieer dat het externe scherm na opnieuw aansluiten van het dock binnen een paar seconden een plaatje uit `biblical` toont (`awww query`)
 - [x] 3b.5 Werk `docs/wallpaper-rotatie.md` bij (de patch, waar hij staat, en het upstream-PR-kandidaatschap); verifieer dat de doc de patchlocatie noemt
 
 ## 4. Integratie op lobos (na `home-manager switch` door Wouter)
