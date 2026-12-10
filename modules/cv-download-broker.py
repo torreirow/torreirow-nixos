@@ -2,9 +2,17 @@
 """CV-downloadbroker: verifieert een Cap-token en levert daarna de PDF.
 
 Flow: de browser lost onopvallend een Cap-challenge op en POST /download met
-{"token": "...", "lang": "nl"|"en"}. Deze service controleert het token bij
-capd (/siteverify), en stuurt bij succes de PDF uit /var/www/cv-wouter/uploads.
-Zonder geldig token: 403. De PDF's zijn via nginx niet rechtstreeks bereikbaar.
+{"token": "...", "lang": "<sleutel>"}. Deze service controleert het token bij
+capd (/siteverify), en stuurt bij succes de PDF uit PDF_DIR. Zonder geldig
+token: 403. De PDF's zijn via nginx niet rechtstreeks bereikbaar.
+
+Eén instantie per CV-site (modules/cv-download.nix). Configuratie via env:
+  CAP_SITE_KEY     Cap site key (bv. a9194a3d45)
+  CAP_SECRET_FILE  pad naar het site-secret (agenix)
+  PDF_DIR          map met de PDF's
+  PDFS             JSON {"nl": "bestand.pdf", "en": "..."}; bij één sleutel is
+                   wordt "lang" in het verzoek genegeerd
+  PORT             luisterpoort op 127.0.0.1
 """
 
 import json
@@ -15,15 +23,24 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-SITE_KEY = "a9194a3d45"
+def _env(name: str) -> str:
+    value = os.environ.get(name, "").strip()
+    if not value:
+        sys.exit(f"cv-download: omgevingsvariabele {name} ontbreekt")
+    return value
+
+
+SITE_KEY = _env("CAP_SITE_KEY")
 CAP_VERIFY_URL = f"https://cap.toorren.net/{SITE_KEY}/siteverify"
-SECRET_FILE = Path("/run/secrets/cap-cv-secret")
-PDF_DIR = Path("/var/www/cv-wouter/uploads")
-PDFS = {
-    "nl": "cv-wouter-van-der-toorren-nl.pdf",
-    "en": "cv-wouter-van-der-toorren-en.pdf",
-}
-PORT = int(os.environ.get("CV_DOWNLOAD_PORT", "8787"))
+SECRET_FILE = Path(_env("CAP_SECRET_FILE"))
+PDF_DIR = Path(_env("PDF_DIR"))
+PDFS = json.loads(_env("PDFS"))
+if not isinstance(PDFS, dict) or not PDFS or not all(
+    isinstance(k, str) and isinstance(v, str) and "/" not in v for k, v in PDFS.items()
+):
+    sys.exit("cv-download: PDFS moet een JSON-object {lang: bestandsnaam} zijn")
+DEFAULT_LANG = next(iter(PDFS)) if len(PDFS) == 1 else None
+PORT = int(_env("PORT"))
 MAX_BODY = 8192
 
 
@@ -102,7 +119,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             body = json.loads(self.rfile.read(length))
             token = str(body.get("token", ""))
-            lang = str(body.get("lang", "nl"))
+            # Eén PDF: "lang" negeren (de frontend stuurt standaard "nl").
+            lang = DEFAULT_LANG or str(body.get("lang") or "nl")
         except (ValueError, AttributeError):
             self._json(400, {"success": False, "error": "bad request"})
             return

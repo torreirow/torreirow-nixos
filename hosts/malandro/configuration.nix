@@ -38,6 +38,7 @@
  ../../modules/nginx-boaz.nix
  ../../modules/nginx-portal.nix
  ../../modules/nginx-cv-jolijn.nix
+ ../../modules/nginx-noraly.nix
  ../../modules/nginx-wouter-resume.nix
  ../../modules/mailer.nix
  ../../modules/nginx-wereldvanbegrip.nix
@@ -199,6 +200,7 @@
     # Niet indexeerbaar, ook niet voor gewone zoekmachines.
     "boaz.toorren.net".noindex = true;
     "cv-jolijn.toorren.net".noindex = true;
+    "noraly.toorren.net".noindex = true;
     "wouter-resume.toorren.net".noindex = true;
     # Publieke paden van grainwork (publicLocations in modules/grainwork.nix); de rest
     # staat achter Pocket ID.
