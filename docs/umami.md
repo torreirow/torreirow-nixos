@@ -34,7 +34,7 @@ De ID's zijn niet geheim: ze staan in elke pagina.
 | cv-jolijn.toorren.net       | malandro   | `acab2514-2605-401f-a2b4-7e4713cf8e56` |
 | boaz.toorren.net            | malandro   | `dbcaa556-bf85-41ed-8670-ed4af36d230c` |
 | eghupload.toorren.net       | malandro   | `1e0423de-8655-4832-8956-b0dbd78f0251` |
-| noraly.toorren.net          | Cloudflare | `996a6792-7fb5-46eb-847c-1180ea93584e` |
+| noraly.toorren.net          | malandro¹  | `996a6792-7fb5-46eb-847c-1180ea93584e` |
 | devos.dutchyland.net        | Cloudflare | `c3210430-7896-49a8-80e3-8f39c6e1a859` |
 | recepten.toorren.net        | Cloudflare | `bc2d0ef2-9432-429a-ad1c-eeff0fa42d65` |
 | www.stichtingwittevelden.nl | Cloudflare | `4339753d-82c6-4dd4-af84-33b1e47037d2` |
@@ -53,7 +53,10 @@ met nonce blokkeert een ingevoegd script terecht).
 - **Cloudflare Pages (Hugo):** in de head-partial van de repo, alleen als `hugo.IsProduction`
   (een lokale `hugo server` telt dus niet mee):
   `dailydevos/layouts/partials/header.html`, `recepten/layouts/partials/head.html`,
-  `noraly-cv/noraly-cv/layouts/partials/head.html`, `stwittevelden-website/layouts/partials/head.html`.
+  `stwittevelden-website/layouts/partials/head.html`.
+- ¹ **noraly.toorren.net** staat sinds 2026-12-10 op malandro (zie `docs/cv-sites.md`), maar laadt
+  het script nog zelf in `noraly-cv/layouts/partials/head.html` (alleen bij `hugo.IsProduction`),
+  niet via `trackedSites`. Niet allebei aanzetten, anders telt elk bezoek dubbel.
   Stichtingwittevelden heeft **twee** CSP's die allebei gelden: de header in `static/_headers` én
   een `<meta http-equiv>` in `layouts/partials/head.html` (met nonce). In beide staan
   `script-src` en `connect-src` nu op `https://stats.toorren.net`.

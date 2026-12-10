@@ -42,7 +42,7 @@
 
   Verificatie: `nix build` slaagt. Na de deploy geeft `curl 127.0.0.1:8183/uploads/<pdf>` een 404,
   en `POST 127.0.0.1:8183/download` zonder token een 403.
-- [ ] 2.4 Repo `jolijn-cv/cv-jolijn`:
+- [x] 2.4 Repo `jolijn-cv/cv-jolijn`:
   - de PDF-naam gelijktrekken tussen `content/_index.md` en `static/uploads`;
   - `layouts/_partials/hooks/body-end/cap-download.html` overnemen van wouter-cv (zelfde key) en een fallback-bestandsnaam;
   - de knop in `layouts/_partials/hbx/blocks/resume-biography-3/block.html` krijgt
@@ -52,7 +52,7 @@
   Verificatie: in de browser levert "Download CV" de PDF, en het directe PDF-pad geeft 404.
   (2026-12-10: release gedaan. Via de backend: PDF 404, `/download` zonder token 403, knop live.
   Commits 636b48d en 23caa1c in cv-jolijn; die tweede is het eerdere werk aan de PDF-export.
-  Browsertest nog open.)
+  Browsertest OK.)
 
 ## 3. noraly naar malandro (D3, D5)
 
@@ -103,13 +103,13 @@
   - de flipbook van het profielwerkstuk werkt;
   - het contactformulier levert een mail af op het adres van noraly;
   - Umami telt het bezoek.
-- [ ] 3.8 (gebruiker) Het Cloudflare Pages-project `noraly-cv` op pauze zetten. Daarna
+- [x] 3.8 (gebruiker) Het Cloudflare Pages-project `noraly-cv` op pauze zetten. Daarna
   `functions/_middleware.js` en `netlify.toml` uit `noraly-cv` verwijderen. Verificatie:
   `noraly-cv.pages.dev` serveert niets meer, en de repo bevat geen Pages Function meer.
 
 ## 4. Documentatie
 
-- [ ] 4.1 Een nieuw bestand `docs/cv-sites.md` met:
+- [x] 4.1 Een nieuw bestand `docs/cv-sites.md` met:
   - het overzicht van de drie sites (poorten, keys, webroots, release);
   - de broker-environment;
   - het roteren van een site-secret;
