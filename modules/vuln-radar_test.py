@@ -129,6 +129,78 @@ class MatchTests(unittest.TestCase):
             VR.fetch = old_fetch
 
 
+OPENSSL_HTML = """
+<a href="#CVE-2026-1"><h3 id="CVE-2026-1">CVE-2026-1</h3></a>
+<div class="grid grid-cols-6 gap-2">
+  <div><span class="font-semibold">Severity</span></div>
+  <div class="col-span-5">Low</div>
+  <div><span class="font-semibold">Title</span></div>
+  <div class="col-span-5">Test issue in 3.5</div>
+  <div><span class="font-semibold">Affected</span></div>
+  <div class="col-span-5 prose-li:m-0">
+    <ul>
+      <li>from 3.5.0 before 3.5.10 </li>
+      <li>from 3.0.0 before 3.0.24 </li>
+    </ul>
+  </div>
+  <li><a href="https://www.cve.org/CVERecord?id=CVE-2026-1">CVE Record</a></li>
+  <li><a href="https://openssl-library.org/news/secadv/20261110.txt">OpenSSL Advisory</a></li>
+</div>
+<a href="#CVE-2026-2"><h3 id="CVE-2026-2">CVE-2026-2</h3></a>
+<div class="grid grid-cols-6 gap-2">
+  <div><span class="font-semibold">Severity</span></div>
+  <div class="col-span-5">Moderate</div>
+  <div><span class="font-semibold">Title</span></div>
+  <div class="col-span-5">Alleen 3.6</div>
+  <div><span class="font-semibold">Affected</span></div>
+  <div class="col-span-5 prose-li:m-0">
+    <ul>
+      <li>from 3.6.0 before 3.6.2 </li>
+    </ul>
+  </div>
+</div>
+"""
+
+
+class OpensslTests(unittest.TestCase):
+    def setUp(self):
+        self.data = VR.parse_openssl(OPENSSL_HTML)
+        self.asset = {"os": "nixos", "_name": "test"}
+
+    def test_parse(self):
+        self.assertEqual(sorted(self.data), ["CVE-2026-1", "CVE-2026-2"])
+        self.assertEqual(self.data["CVE-2026-1"]["severity"], "low")
+        self.assertEqual(self.data["CVE-2026-1"]["title"], "Test issue in 3.5")
+        self.assertIn("20261110", self.data["CVE-2026-1"]["link"])
+
+    def test_affected_branch(self):
+        res = VR.openssl_match(self.asset, "openssl", "3.5.9", self.data, {})
+        self.assertEqual([r["cve"] for r in res], ["CVE-2026-1"])
+        self.assertEqual(res[0]["fixed"], "3.5.10")
+        self.assertEqual(res[0]["severity"], "low")
+
+    def test_fixed_version_not_flagged(self):
+        self.assertEqual(VR.openssl_match(self.asset, "openssl", "3.5.10", self.data, {}), [])
+
+    def test_other_branch_does_not_apply(self):
+        res = VR.openssl_match(self.asset, "openssl", "3.5.9", self.data, {})
+        self.assertNotIn("CVE-2026-2", [r["cve"] for r in res])
+
+    def test_missing_source_returns_none(self):
+        self.assertIsNone(VR.openssl_match(self.asset, "openssl", "3.5.9", {}, {}))
+
+    def test_openssl_wins_over_vulnix_in_match_asset(self):
+        deps = {
+            "debian": {}, "php": {}, "nginx": {}, "apache": {},
+            "openssl": VR.parse_openssl(OPENSSL_HTML),
+        }
+        asset = {"os": "nixos", "release": "26.11", "_name": "test",
+                 "nix": {"openssl": "3.5.9"}}
+        res, unknown, _ = VR.match_asset(asset, deps, {})
+        self.assertEqual([r["cve"] for r in res], ["CVE-2026-1"])
+        self.assertEqual(unknown, 0)
+
+
 class CacheTests(unittest.TestCase):
     def test_second_fetch_uses_cache(self):
         import tempfile

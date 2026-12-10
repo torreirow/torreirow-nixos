@@ -56,11 +56,18 @@ door de flake voor de eigen hosts).
 | PHP-changelog | `php` (upstream/nix), fixed per minor |
 | nginx security advisories | `nginx` (upstream/nix) |
 | Apache httpd advisories | `apache2`/`httpd` (upstream/nix) |
+| OpenSSL advisories | `openssl` (upstream/nix), fixed per branch (3.5, 3.6, 4.x) |
 | CISA KEV | exploitatie-indicator |
 | vulnix | NixOS-packages (als JSON aanwezig) |
 
 Alleen `installed < fixed` wordt een treffer. Ontbreekt een fixed version of bron, dan gaat
 het naar de teller **onbekend** en niet naar de groene lijst.
+
+Voor `openssl` gaat de upstream-bron vóór vulnix: de advisoriespagina noemt per CVE de
+getroffen branches als `from X before Y` (Y = eerstvolgende release met de fix), dus 3.5.9
+levert alleen CVE's op die in 3.5.10 of later zijn gefixt. CVE's die de 3.5-tak nooit raakten
+(bv. alleen 3.6/4.0) vallen daarmee af. Alleen als de pagina niet op te halen is valt de
+matcher terug op de vulnix-lijst (fixed `onbekend`).
 
 ## Eigen hosts
 

@@ -234,11 +234,80 @@ def ubuntu_match(asset, pkg, installed, contexts):
     return out, unknown, []
 
 
-# --- upstream: PHP / nginx / Apache ---------------------------------------
+# --- upstream: PHP / nginx / Apache / OpenSSL -----------------------------
 
 PHP_URL = "https://www.php.net/ChangeLog-8.php"
 NGINX_URL = "https://nginx.org/en/security_advisories.html"
 APACHE_URL = "https://httpd.apache.org/security/vulnerabilities_24.html"
+OPENSSL_URL = "https://openssl-library.org/news/vulnerabilities/"
+
+OPENSSL_BLOCK_RE = re.compile(r'<h[23] id="(CVE-\d{4}-\d+)">')
+OPENSSL_RANGE_RE = re.compile(r"from\s+([0-9][0-9A-Za-z.]*)\s+before\s+([0-9][0-9A-Za-z.]*)")
+
+
+def parse_openssl(text):
+    """Parse the OpenSSL advisories page into {cve: {severity, title, link, ranges}}.
+
+    De pagina noemt per CVE de getroffen branches als "from X before Y"; Y is de
+    eerstvolgende release waarin de fix zit, dus per branch af te leiden.
+    """
+    fixed = {}
+    parts = OPENSSL_BLOCK_RE.split(text)
+    for i in range(1, len(parts) - 1, 2):
+        cve, body = parts[i], parts[i + 1]
+        sev = re.search(
+            r'font-semibold">Severity</span></div>\s*<div class="col-span-5">\s*([A-Za-z]+)', body
+        )
+        title = re.search(
+            r'font-semibold">Title</span></div>\s*<div class="col-span-5">([^<]*)', body
+        )
+        affected = re.search(r'font-semibold">Affected</span>(.*?)</ul>', body, re.S)
+        ranges = OPENSSL_RANGE_RE.findall(affected.group(1)) if affected else []
+        if not ranges:
+            continue
+        link = re.search(r'href="(https://openssl-library.org/news/secadv/[^"]+)"', body)
+        fixed[cve] = {
+            "severity": (sev.group(1).lower() if sev else "unknown"),
+            "title": clean_text(title.group(1)) if title else "",
+            "link": link.group(1) if link else f"https://www.cve.org/CVERecord?id={cve}",
+            "ranges": ranges,
+        }
+    return fixed
+
+
+def openssl_fixed():
+    text, error = fetch(OPENSSL_URL, 24 * 3600)
+    if text is None:
+        return {}, [error]
+    return parse_openssl(text), []
+
+
+def openssl_match(asset, pkg, installed, openssl, contexts, source="nix"):
+    """Match tegen de OpenSSL-advisories; None als de bron ontbreekt.
+
+    Alleen branches die de pagina noemt tellen: een CVE die 3.5 nooit raakte
+    (alleen 3.6/4.0) levert dus geen treffer op.
+    """
+    if not openssl:
+        return None
+    branch = ".".join(installed.split(".")[:2])
+    out = []
+    for cve, info in openssl.items():
+        fixed = None
+        for start, before in info["ranges"]:
+            if ".".join(start.split(".")[:2]) != branch:
+                continue
+            if not version_lt(installed, start) and version_lt(installed, before):
+                fixed = before
+                break
+        if not fixed:
+            continue
+        out.append(
+            make_result(asset_name(asset), pkg, source, installed, cve, fixed,
+                        info.get("severity"), info.get("title"), info.get("link"),
+                        context=contexts.get(cve, []))
+        )
+    return out
 
 
 def php_fixed():
@@ -465,7 +534,11 @@ def match_asset(asset, deps, contexts):
         else:
             unknown += 1
     for pkg, installed in (asset.get("nix") or {}).items():
-        res = vulnix_match(asset, pkg, installed, contexts) if asset.get("os") == "nixos" else None
+        res = None
+        if pkg.lower().startswith("openssl"):
+            res = openssl_match(asset, pkg, installed, deps["openssl"], contexts)
+        if res is None and asset.get("os") == "nixos":
+            res = vulnix_match(asset, pkg, installed, contexts)
         if res is not None:
             out += res
             continue
@@ -479,9 +552,15 @@ def match_asset(asset, deps, contexts):
         else:
             unknown += 1
     for pkg, installed in (asset.get("upstream") or {}).items():
-        res, unk = upstream_match(
-            asset, pkg, installed, deps["php"], deps["nginx"], deps["apache"], contexts
-        )
+        res = None
+        unk = 0
+        if pkg.lower().startswith("openssl"):
+            res = openssl_match(asset, pkg, installed, deps["openssl"], contexts,
+                                source="upstream")
+        if res is None:
+            res, unk = upstream_match(
+                asset, pkg, installed, deps["php"], deps["nginx"], deps["apache"], contexts
+            )
         out += res
         unknown += unk
     out.sort(key=lambda item: (severity_rank(item["severity"]), item["cve"]))
@@ -514,12 +593,15 @@ def refresh():
     errors += errs
     apache_data, errs = apache_fixed()
     errors += errs
+    openssl_data, errs = openssl_fixed()
+    errors += errs
     kev, errs = kev_map()
     errors += errs
     contexts, errs = fresh_context()
     errors += errs
 
-    deps = {"debian": debian_data, "php": php_data, "nginx": nginx_data, "apache": apache_data}
+    deps = {"debian": debian_data, "php": php_data, "nginx": nginx_data,
+            "apache": apache_data, "openssl": openssl_data}
     results = []
     total_unknown = 0
     for name, raw in assets.items():
