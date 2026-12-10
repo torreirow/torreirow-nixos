@@ -46,6 +46,6 @@
 
 ## 7. Afronden
 
-- [ ] 7.1 `rescue-2605`-profiel verwijderen en bootloader bijwerken; `pkgs-2605` uit de flake als niets het meer gebruikt
+- [ ] 7.1 `rescue-2605`-profiel verwijderen en bootloader bijwerken; `pkgs-2605` uit de flake als niets het meer gebruikt (bewust open bij het archiveren: handmatig door de gebruiker na een paar stabiele dagen; `pkgs-2605` is al weg)
 - [x] 7.2 `docs/hyprland-lua.md` (Lua-config, helpers, `hyprctl eval`/`dispatch`-syntax, verify, terugvalprocedure) en een indexregel in CLAUDE.md
-- [ ] 7.3 `lobos-login-greeter` stap 3 (ReGreet) weer oppakken
+- [x] 7.3 `lobos-login-greeter` stap 3 (ReGreet) weer oppakken
