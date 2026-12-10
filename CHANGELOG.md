@@ -74,6 +74,20 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   DNS-storing de mesh niet blokkeert. Docs, spec en statuspagina-rollen bijgewerkt.
 
 ### Added
+- **Anubis-honeypot-jail en 444 op scannerpaden** (`modules/fail2ban.nix`,
+  `modules/ai-blocklist/default.nix`, `modules/nginx-wouter-resume.nix`). In vier dagen
+  446 honeypot-hits van 260 IP's en 10.595 probes naar `/.env`, `/.git`, `.sql` en
+  wp-config, die de bestaande jails misten: die kregen een 302 naar Authelia of de
+  Anubis-challenge met 200, en `nginx-scanner` matchte alleen 400/401/403/404.
+  - Nieuwe jail `anubis-honeypot`: één hit op de link in Anubis'
+    `<script type="ignore">`-blok is genoeg voor een week ban.
+  - `nginx-scanner` matcht nu ook status 444 en elk dotfile-pad behalve
+    `/.well-known/` en `/.within.website/`.
+  - Sites antwoorden met 444 in plaats van 404 op dotfiles en scannerpaden
+    (`wp-config`, `xmlrpc.php`, `phpmyadmin`, `cgi-bin`, `actuator`, `owa`, ...).
+  - Anubis strenger: `DIFFICULTY` 4 → 5, challenge-cookie 7 dagen → 24 uur en een
+    expliciete DENY voor de AI/SEO-user-agents uit de ai-blocklist.
+  Zie `docs/fail2ban.md` en `docs/ai-blocklist.md`.
 - **Opruimtimer voor DocuSeal pg_dump-kopieën** (`modules/docseal.nix`). De dump die vóór een
   image-upgrade wordt gemaakt is een tijdelijk vangnet; `docseal-dump-cleanup.timer` verwijdert
   dagelijks (met 1 uur jitter) `docseal-pre-*.dump` in `/data/external/docseal` dat ouder is

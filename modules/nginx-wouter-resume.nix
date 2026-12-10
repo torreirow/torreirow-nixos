@@ -80,12 +80,26 @@ in
       TARGET = "http://127.0.0.1:${toString backendPort}";
       PUBLIC_URL = "https://wouter-resume.toorren.net";
       REDIRECT_DOMAINS = "wouter-resume.toorren.net";
-      DIFFICULTY = 4;
+      # 5 i.p.v. 4: elke stap verdubbelt het werk voor de client. Voor een
+      # eenmalige pagina merkbaar (~1-2 s), voor een scraper die honderden
+      # pagina's wil 2x de rekentijd.
+      DIFFICULTY = 5;
+      # Een geslaagde challenge is 24 uur geldig i.p.v. de standaard 7 dagen:
+      # één keer door de poort betekent niet een week gratis crawlen.
+      COOKIE_EXPIRATION_TIME = "24h";
       OG_PASSTHROUGH = true;
     };
     policy = {
       useDefaultBotRules = false;
       extraBots = [
+        # Zelfde namen als modules/ai-blocklist. De ai-blocklist geeft ze al 403;
+        # hier bewust DENY (Anubis antwoordt met een nep-200), zodat ze niet leren
+        # dat de site ze herkent. Moet vóór de catch-all staan.
+        {
+          name = "ai-crawlers";
+          user_agent_regex = "(?i)\\b(?:GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Claude-Web|Claude-User|Claude-SearchBot|anthropic-ai|PerplexityBot|Perplexity-User|CCBot|Bytespider|Amazonbot|meta-externalagent|FacebookBot|Google-Extended|GoogleOther|Applebot-Extended|cohere-ai|Diffbot|ImagesiftBot|Omgilibot|YouBot|DuckAssistBot|MistralAI-User|PetalBot|Timpibot)\\b";
+          action = "DENY";
+        }
         {
           name = "everyone";
           user_agent_regex = ".*";

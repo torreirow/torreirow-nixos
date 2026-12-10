@@ -63,6 +63,18 @@ let
   blockIf = vhost: site: ''
     if (${botVar vhost site}) { return 403; }
   '';
+
+  # Probes naar dotfiles (/.env, /.git/config, /.aws/credentials, ...) en bekende
+  # scannerpaden: de verbinding gaat meteen dicht (444) in plaats van een
+  # 404-/loginpagina. /.well-known en /.within.website (Anubis) blijven bereikbaar.
+  probeLocations = {
+    "~ ^/\\.(?!well-known(?:/|$)|within\\.website(?:/|$))" = {
+      return = "444";
+    };
+    "~* ^/(?:wp-(?:config|login|admin|content|includes)|xmlrpc\\.php|phpmyadmin|pma(?:/|$)|myadmin|administrator(?:/|$)|cgi-bin(?:/|$)|vendor/(?:phpunit|composer)|actuator(?:/|$)|server-(?:status|info)|owa(?:/|$)|autodiscover|_ignition|telescope(?:/|$))" = {
+      return = "444";
+    };
+  };
 in
 {
   options.services.aiBlocklist.sites = lib.mkOption {
@@ -112,7 +124,8 @@ in
               default_type text/plain;
             '';
           };
-        } // lib.genAttrs ([ "/" ] ++ site.extraLocations) (_: { extraConfig = blockIf vhost site; });
+        } // lib.genAttrs ([ "/" ] ++ site.extraLocations) (_: { extraConfig = blockIf vhost site; })
+          // probeLocations;
         extraConfig = lib.optionalString site.noindex ''
           add_header X-Robots-Tag "noindex, nofollow" always;
         '';

@@ -67,7 +67,7 @@
       nginx-scanner = {
         filter.Definition = {
           failregex = ''
-            ^<HOST> - - \[[^\]]*\] "(?:GET|POST|HEAD) (?!/(?:ocs|remote\.php|index\.php/|status\.php|public\.php|apps/))(?:/\.env|/\.git/|[^" ]*(?:\.php\d?|wp-|xmlrpc|/administrator/|com_|/plugins/editors/|/media/(?:system|jui)/|phpmyadmin|cgi-bin))[^"]*" (?:400|401|403|404)\b
+            ^<HOST> - - \[[^\]]*\] "(?:GET|POST|HEAD) (?!/(?:ocs|remote\.php|index\.php/|status\.php|public\.php|apps/))(?:/\.(?!well-known(?:/|$)|within\.website)|[^" ]*(?:\.php\d?|wp-|xmlrpc|/administrator/|com_|/plugins/editors/|/media/(?:system|jui)/|phpmyadmin|cgi-bin))[^"]*" (?:400|401|403|404|444)\b
                         ^<HOST> - - \[[^\]]*\] "POST /index\.php\?option=com_(?:jce|sppagebuilder|media|fabrik)'';
           ignoreregex = "";
         };
@@ -79,6 +79,26 @@
           maxretry = 5;
           findtime = "10m";
           bantime = "1d";
+        };
+      };
+
+      # Anubis zet in elke pagina een link in een `<script type="ignore">`-blok
+      # (/.within.website/x/cmd/anubis/api/honeypot/...). Een browser parseert dat
+      # nooit; een HTML-parser volgt hem wel. Eén hit is dus bewijs genoeg.
+      anubis-honeypot = {
+        filter.Definition = {
+          failregex = ''
+            ^<HOST> - - \[[^\]]*\] "GET [^"]*/\.within\.website/x/cmd/anubis/api/honeypot/[^"]*"'';
+          ignoreregex = "";
+        };
+        settings = {
+          enabled = true;
+          backend = "auto";
+          port = "http,https";
+          logpath = "/var/log/nginx/access.log";
+          maxretry = 1;
+          findtime = "1d";
+          bantime = "1w";
         };
       };
     };

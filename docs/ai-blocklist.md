@@ -13,6 +13,11 @@ Module: `modules/ai-blocklist/` (`default.nix` + `update-ai-blocklist.py`), site
   - `robots.json` — cache van de laatst geslaagde lijst
 - Per site: `location = /robots.txt` (alias naar het gegenereerde bestand, ook bereikbaar voor
   AI-bots) en `if ($ai_bot) { return 403; }` in `/` en de `extraLocations`.
+- Per site ook `probeLocations`: `return 444` voor dotfiles (`/.env`, `/.git/...`,
+  `/.aws/...`) en bekende scannerpaden (`wp-config`, `xmlrpc.php`, `phpmyadmin`, `cgi-bin`,
+  `actuator`, `owa`, ...). `/.well-known/` en `/.within.website/` (Anubis) blijven vrij via een
+  negatieve lookahead. Sinds 2026-12-10; de 444's tellen mee in de fail2ban-jail
+  `nginx-scanner` (zie `docs/fail2ban.md`).
 - Per site `allowAgents = [ ... ]`: die bots krijgen op díe site geen 403 en geen Disallow in
   `robots.txt`. De module zet daarvoor in `commonHttpConfig` een afgeleide map
   `$ai_bot_<vhost>` (`default $ai_bot;` + de vrijgegeven namen → `0`) en de site toetst die
