@@ -104,13 +104,9 @@
     lego
    # jellyfin-ffmpeg
 #    gnome.gnome-tweaks
-(texlive.combine {
-  inherit (texlive) scheme-full datetime fmtcount textpos makecell lipsum footmisc background ; 
-})
-    #texliveFull
-    #texlivePackages.datetime
-    #texlivePackages.svg
-    #texlivePackages.fmtcount
+    # scheme-full; bevat o.a. datetime, fmtcount, textpos, makecell, lipsum, footmisc, background, svg
+    # (texlive.combine is deprecated en verdwijnt in nixpkgs 27.05)
+    texliveFull
 #    pkgs-luca.quiqr
 xdg-desktop-portal
   ] ;
