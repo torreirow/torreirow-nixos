@@ -1,4 +1,4 @@
-{ pkgs, lib, ... }:
+{ pkgs, lib, config, ... }:
 
 let
   h = import ./lib.nix { inherit lib; };
@@ -89,13 +89,40 @@ let
 in
 
 {
-  home.packages = [ pkgs.wayle ];
+  # awww: wayle's wallpaper-engine gebruikt awww zodra die in PATH staat (docs/wallpaper-rotatie.md).
+  home.packages = [ pkgs.wayle pkgs.awww ];
+
+  # Eigen unit, vóór wayle gestart. Liet je wayle de daemon zelf starten, dan paste wayle
+  # het eerste plaatje toe voordat de daemon klaar was (wayle-wallpaper 0.1.3 wacht daar niet) →
+  # zwart scherm tot de volgende wissel; en de daemon ging bij elke wayle-restart mee.
+  systemd.user.services.awww-daemon = {
+    Unit = {
+      Description = "awww wallpaper-daemon (aangestuurd door wayle)";
+      PartOf = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" ];
+    };
+    Service = {
+      ExecStart = "${pkgs.awww}/bin/awww-daemon";
+      # Pas "gestart" (en dus wayle pas starten, via After=) als de socket antwoordt; max ~5 s.
+      ExecStartPost = "${pkgs.writeShellScript "awww-wait-ready" ''
+        for _ in $(${pkgs.coreutils}/bin/seq 50); do
+          ${pkgs.awww}/bin/awww query >/dev/null 2>&1 && exit 0
+          ${pkgs.coreutils}/bin/sleep 0.1
+        done
+        echo "awww-daemon niet klaar na 5 s" >&2
+      ''}";
+      Restart = "on-failure";
+      RestartSec = 1;
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
 
   systemd.user.services.wayle = {
     Unit = {
       Description = "Wayle shell";
       PartOf = [ "graphical-session.target" ];
-      After = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" "awww-daemon.service" ];
+      Wants = [ "awww-daemon.service" ];
     };
     Service = {
       ExecStart = "${pkgs.wayle}/bin/wayle shell";
@@ -227,6 +254,16 @@ in
     icon-name = "checkbox-checked-symbolic"
     left-click = "dropdown:planify"
     right-click = "uwsm app -- io.github.alainm23.planify"
+
+    [wallpaper]
+    engine-enabled = true
+    transition-type = "simple"
+    transition-duration = 0.7
+    cycling-enabled = true
+    cycling-directory = "${config.home.homeDirectory}/Pictures/_backgrounds/biblical"
+    cycling-mode = "shuffle"
+    cycling-interval-mins = 15
+    cycling-same-image = false
 
   '';
 }

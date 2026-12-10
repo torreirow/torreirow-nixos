@@ -2,7 +2,6 @@
 
 let
   h = import ./lib.nix { inherit lib; };
-  wallpaper = "${config.home.homeDirectory}/Pictures/_backgrounds/bg-christ-splash.jpg";
 in
 
   {
@@ -29,7 +28,7 @@ in
       configType = "lua";
 
       # Sessie loopt via uwsm (hosts/lobos/hyprland.nix, withUWSM): uwsm exporteert de omgeving en beheert
-      # graphical-session.target, waar alle sessiediensten (wayle, hypridle, hyprpaper, …) aan hangen.
+      # graphical-session.target, waar alle sessiediensten (wayle, hypridle, …) aan hangen.
       # De HM-integratie zou bij start `systemctl --user stop/start hyprland-session.target` doen; met de
       # Lua-config (hl.on "hyprland.start") breekt dat de uwsm-sessie: Hyprland stopt na ±2 s
       # (2026-12-09, zowel 0.55 als 0.57). uwsm raadt deze integratie ook af.
@@ -133,19 +132,6 @@ in
       gtk.enable = true;
     };
 
-    services.hyprpaper = {
-      enable = true;
-      settings = {
-        preload = [ wallpaper ];
-      wallpaper = [
-            {
-              monitor = "";
-              path = wallpaper;
-              fit_mode = "cover";
-            }
-          ];
-    };        
-    
-    };
+    # Achtergrond: wayle roteert via awww (home/hyprland/wayle.nix, docs/wallpaper-rotatie.md).
 }
 

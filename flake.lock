@@ -1113,11 +1113,11 @@
     "wayle-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1795437938,
-        "narHash": "sha256-kTJGWRztsHXId8VKccZV0pbsyz94HVC3zxtu7AkPQbI=",
+        "lastModified": 1796871653,
+        "narHash": "sha256-7Q4by7fv5j0Kael3TpRH+wz16ker8+pqb2Jk5DrBzGA=",
         "owner": "torreirow",
         "repo": "wayle",
-        "rev": "c5d519ad8a919b63979d6660554bfa3813eb9589",
+        "rev": "ef37119a8d5308d9fbd76b334b67a5a5daf99814",
         "type": "github"
       },
       "original": {

@@ -54,6 +54,7 @@
 - **Vragen over Diun, meldingen over nieuwe container-images, `diun.service`, de `diun.*`-labels of waarom een gepinde tag geen melding geeft** → lees `docs/diun.md`
 - **Vragen over de Dindoa-wedstrijdagenda, `toorren.net/dindoa`, `dindoa-j4.service/.timer`, de flake-input `dindoa`, de foutmail of het Google Apps Script dat de feed in de eigen agenda zet** → lees `docs/dindoa.md`
 - **Vragen over FreshRSS, `feeds.toorren.net`, de security-feeds/OPML, de streams (Mijn stack/Kritiek/NGINX), de Google Reader-API voor Readrops, het API-wachtwoord of HTTP/2 dat uit staat op malandro** → lees `docs/freshrss.md`
+- **Vragen over de bureaubladachtergrond op lobos, de wallpaper-rotatie, wayle's `[wallpaper]`-blok, awww/`awww-daemon`, de map `~/Pictures/_backgrounds/biblical` of het (verwijderde) hyprpaper** → lees `docs/wallpaper-rotatie.md`
 - **Vragen over vuln-radar, `vulns.toorren.net`, het asset-schema, versiematching, Debian/Ubuntu/NVD/KEV-bronnen, de onbekend-telling of het toevoegen van een klant** → lees `docs/vuln-radar.md`
 
 ## Meetprincipe bij periodiek werk met geplande downtime
