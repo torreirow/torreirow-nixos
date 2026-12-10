@@ -17,6 +17,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   `PartOf=juicefs-immich.service`, zodat een mount-restart Immich mee herstart.
 
 ### Changed
+- **CV-sites: PDF-download alleen via de Cap-broker, noraly naar malandro**
+  (`modules/cv-download.nix`, `modules/nginx-noraly.nix`, `modules/nginx-cv-jolijn.nix`).
+  - De downloadbroker is generiek, met één instantie per site.
+  - wouter-resume, cv-jolijn en noraly leveren hun CV-PDF alleen na een server-side
+    geverifieerd Cap-token. Het directe PDF-pad geeft 404.
+  - noraly.toorren.net verhuist van Cloudflare Pages naar malandro, achter Anubis. Zie
+    `docs/cv-sites.md`.
 - **Lobos: roterende bureaubladachtergrond** (`home/hyprland/wayle.nix`). De achtergrond wisselt
   elke 15 minuten naar een willekeurig plaatje uit `~/Pictures/_backgrounds/biblical`, met een
   crossfade, en elk scherm kiest een eigen plaatje. Wayle's ingebouwde wallpaper-engine (awww)
