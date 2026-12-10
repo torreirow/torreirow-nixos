@@ -776,13 +776,13 @@ def render_html(state, query):
     {('<p class="muted">Test-assets verborgen · <a href="?test=1">toon ze</a></p>') if hidden_test else ''}
     {('<p class="muted"><a href="?">verberg test-assets</a></p>') if show_test else ''}
     {('<p class="error">Bronfouten:<ul>' + errors + '</ul></p>') if errors else ''}
-    <p class="legend">
-      <b>critical/high/medium/low</b>: ernst volgens de bron (Debian-urgency, CVSS of vendor) ·
-      <b>KEV</b>: staat in CISA's lijst van actief geëxploiteerde CVE's ·
-      <b>geen prioriteit</b>: de bron kent nog geen urgentie toe (bij kernel-CVE's bijna altijd) ·
-      <b>totaal</b>: aantal CVE's met installed &lt; fixed ·
-      <b>onbekend</b>: geen fixed version of bron gevonden, dus niet te beoordelen.
-    </p>
+    <div class="legend">
+      <div><b>critical/high/medium/low</b>: ernst volgens de bron (Debian-urgency, CVSS of vendor)</div>
+      <div><b>KEV</b> (Known Exploited Vulnerabilities): CISA's catalogus van CVE's die aantoonbaar actief misbruikt worden</div>
+      <div><b>geen prioriteit</b>: de bron kent nog geen urgentie toe (bij kernel-CVE's bijna altijd)</div>
+      <div><b>totaal</b>: aantal CVE's met installed &lt; fixed</div>
+      <div><b>onbekend</b>: geen fixed version of bron gevonden, dus niet te beoordelen</div>
+    </div>
     {''.join(rows) if rows else '<p>Geen assets of nog geen data.</p>'}
     """
     return f"""<!doctype html><html lang="nl"><head><meta charset="utf-8">
@@ -797,6 +797,7 @@ th,td{{text-align:left;padding:.4rem .6rem;border-bottom:1px solid #2c3a47;verti
 .cards div{{background:#202d3a;border:1px solid #2c3a47;border-radius:6px;padding:.6rem 1rem;min-width:90px}}
 .cards b{{display:block;font-size:1.6rem}} .cards span{{color:#8fa3b5}}
 .legend{{font-size:.8rem;color:#8fa3b5;margin:-.4rem 0 1.2rem;max-width:60rem}}
+.legend div{{margin:.1rem 0}}
 .legend b{{color:#c3d1de;font-weight:600}}
 .sev{{display:inline-block;min-width:8rem;font-size:.75rem;text-transform:uppercase}}
 .critical{{color:#ff6b6b}} .high,.major,.important{{color:#ffb347}} .medium,.moderate{{color:#ffe066}} .low,.minor{{color:#9ad0ff}}
