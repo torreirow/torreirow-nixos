@@ -30,6 +30,9 @@ Bestanden: `hosts/mpenzi/{configuration,hardware-configuration,plasma,apps,rustd
 command nixos-rebuild switch --flake .#mpenzi --target-host wtoorren@mpenzi --sudo --ask-sudo-password
 ```
 
+Korter: `rebuild-remote mpenzi` (home/module/rebuild-remote) kiest zelf `mpenzi.local` of
+Nebula `10.77.0.3` en slaat een onbereikbare eigen substituter (attic) over.
+
 - `command` omzeilt de alias `nixos-rebuild` = `sudo nixos-rebuild`; als root ontbreekt de
   rbw-ssh-agent (`Permission denied (publickey)`). Zie de valkuilen in `docs/nieuwe-laptop.md`.
 

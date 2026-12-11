@@ -110,4 +110,5 @@ geen ernst maar een nog niet ingevulde triage (bij kernel-CVE's bijna altijd het
 - Na een deploy moet de systeem-derivatie naar malandro worden gekopieerd
   (`nix copy --derivation --to ssh://wtoorren@malandro .#nixosConfigurations.malandro.config.system.build.toplevel`),
   anders kan `vulnix` de closure niet herleiden en valt de matcher terug op vendor/unknown.
+  `rebuild-remote malandro` (home/module/rebuild-remote) doet die copy automatisch na switch/boot.
 - Rollback: `services.vuln-radar.enable = false;` en de vhost/Authelia-regel verwijderen.

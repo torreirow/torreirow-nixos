@@ -9,6 +9,7 @@
   ./jj.nix
   ./dotfiles
   ./gnome-desktop
+  ./module/rebuild-remote
 #  ./librewolf.nix
 #  ./sshkeys.nix
 #  ./dotfiles/toggl-secret.nix
