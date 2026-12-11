@@ -87,7 +87,7 @@ eigen versies aan. Het is een snapshot van de gedeclareerde configuratie, geen r
 | Asset | Verwacht |
 |---|---|
 | `test-upstream` | nginx 1.30.7 → 0; PHP 8.3.36 → 13 |
-| `test-debian` | PHP 8.3.37 → 0; Apache 2.4.67 → 36; kernel 6.12.74 → achter |
+| `test-debian` | PHP 8.3.37 → 0; Apache 2.4.67 → 50 (dec 2026, groeit met nieuwe advisories); kernel 6.12.74 → achter |
 
 Assets met een naam die met `test-` begint staan niet op de pagina en tellen niet mee in de
 kaarten; `?test=1` toont ze wel. In `/vulns.json` staan ze altijd.
@@ -99,7 +99,14 @@ geen ernst maar een nog niet ingevulde triage (bij kernel-CVE's bijna altijd het
 
 - Verversen: elke 6 uur; de pagina toont `last_refresh`.
 - Bronfouten blijven zichtbaar; een gefaalde bron breekt de pagina niet.
-- `vulnix-json.service` staat op een timer en schrijft `/var/lib/vulnix/vulnix.json`.
+- `vulnix-json.service` staat op een **maandelijkse** timer en schrijft `/var/lib/vulnix/vulnix.json`
+  (duurt ~5 min, ~3 GB geheugen). Na de `nix copy --derivation` hieronder handmatig starten:
+  `ssh malandro sudo systemctl start vulnix-json.service`.
+- `vulnix-exporter` (poort 9109, Prometheus-job `vulnix`) leest dezelfde JSON. Vulnix heeft geen
+  `severity`-veld; de exporter deelt elke CVE in op `cvssv3_basescore` (≥9 critical, ≥7 high,
+  ≥4 medium, >0 low, anders unknown). `vulnix_vulnerabilities_total` telt package×CVE,
+  `vulnix_packages_affected` het aantal packages. Tot 2026-12-11 stonden de ernst-metrics
+  altijd op 0 doordat de exporter een niet-bestaand `severity`-veld las.
 - Na een deploy moet de systeem-derivatie naar malandro worden gekopieerd
   (`nix copy --derivation --to ssh://wtoorren@malandro .#nixosConfigurations.malandro.config.system.build.toplevel`),
   anders kan `vulnix` de closure niet herleiden en valt de matcher terug op vendor/unknown.

@@ -25,11 +25,27 @@ app = Flask(__name__)
 endpoint = socket.gethostname()
 
 # Prometheus metrics with labels
-g_total = Gauge("vulnix_vulnerabilities_total", "Total vulnerabilities", ["endpoint"])
-g_crit  = Gauge("vulnix_critical_total", "Critical vulnerabilities", ["endpoint"])
-g_high  = Gauge("vulnix_high_total", "High vulnerabilities", ["endpoint"])
-g_med   = Gauge("vulnix_medium_total", "Medium vulnerabilities", ["endpoint"])
-g_low   = Gauge("vulnix_low_total", "Low vulnerabilities", ["endpoint"])
+# vulnix --json levert per package een entry met affected_by (CVE-ids) en
+# cvssv3_basescore ({cve: score}); er is geen severity-veld. Ernst volgt de
+# CVSSv3-schaal; een CVE zonder score telt als unknown.
+g_pkgs  = Gauge("vulnix_packages_affected", "Packages with at least one vulnerability", ["endpoint"])
+g_total = Gauge("vulnix_vulnerabilities_total", "Vulnerabilities (package x CVE)", ["endpoint"])
+g_crit  = Gauge("vulnix_critical_total", "Critical vulnerabilities (CVSSv3 >= 9.0)", ["endpoint"])
+g_high  = Gauge("vulnix_high_total", "High vulnerabilities (CVSSv3 7.0-8.9)", ["endpoint"])
+g_med   = Gauge("vulnix_medium_total", "Medium vulnerabilities (CVSSv3 4.0-6.9)", ["endpoint"])
+g_low   = Gauge("vulnix_low_total", "Low vulnerabilities (CVSSv3 0.1-3.9)", ["endpoint"])
+g_unk   = Gauge("vulnix_unknown_total", "Vulnerabilities without CVSSv3 score", ["endpoint"])
+
+def severity(score):
+    if not isinstance(score, (int, float)) or score <= 0:
+        return "unknown"
+    if score >= 9.0:
+        return "critical"
+    if score >= 7.0:
+        return "high"
+    if score >= 4.0:
+        return "medium"
+    return "low"
 
 @app.route("/metrics")
 def metrics():
@@ -37,11 +53,21 @@ def metrics():
         with open("/var/lib/vulnix/vulnix.json") as f:
             vulns = json.load(f)
 
-        g_total.labels(endpoint).set(len(vulns))
-        g_crit.labels(endpoint).set(sum(1 for v in vulns if v.get("severity") == "CRITICAL"))
-        g_high.labels(endpoint).set(sum(1 for v in vulns if v.get("severity") == "HIGH"))
-        g_med.labels(endpoint).set(sum(1 for v in vulns if v.get("severity") == "MEDIUM"))
-        g_low.labels(endpoint).set(sum(1 for v in vulns if v.get("severity") == "LOW"))
+        counts = {"critical": 0, "high": 0, "medium": 0, "low": 0, "unknown": 0}
+        total = 0
+        for v in vulns:
+            scores = v.get("cvssv3_basescore") or {}
+            for cve in v.get("affected_by") or []:
+                total += 1
+                counts[severity(scores.get(cve))] += 1
+
+        g_pkgs.labels(endpoint).set(len(vulns))
+        g_total.labels(endpoint).set(total)
+        g_crit.labels(endpoint).set(counts["critical"])
+        g_high.labels(endpoint).set(counts["high"])
+        g_med.labels(endpoint).set(counts["medium"])
+        g_low.labels(endpoint).set(counts["low"])
+        g_unk.labels(endpoint).set(counts["unknown"])
 
     except Exception as e:
         print("error:", e)
