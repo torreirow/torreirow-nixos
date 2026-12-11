@@ -6,6 +6,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## NEXT VERSION
 
+### Changed
+- **linny-mcp gaat op lobos rechtstreeks over nebula i.p.v. door een ssh-tunnel** (`modules/linny-mcp.nix`,
+  `modules/nebula.nix`, `home/module/opencode.nix`, `home/linux-desktop.nix`). De tunnel
+  (`services.linny-mcp-tunnel`) hing aan de rbw-agent en viel stil zodra de vault lockte
+  (`lock_timeout: 7200`) — `Load key ...: invalid format` + `Permission denied`, in een
+  herstart-lus. Nu: `listenAddress = "10.77.0.1"` op malandro (nieuwe optie, default loopback),
+  nginx' `proxyPass` volgt dat adres, en `firewall.inbound` in de nebula-mesh opent `8096/tcp`
+  alleen voor `lobos`. De SDK-bescherming tegen DNS-rebinding vervalt daarmee (listener is niet
+  meer loopback); het bearer-token blijft het slot. De unit ordent nu op `nebula@toorren.service`,
+  anders faalt de bind bij boot met EADDRNOTAVAIL en blijft de unit in `failed` staan.
+
 ### Fixed
 - **it-tools bleef zichzelf herladen, vooral bij typen in de zoekbalk** (`modules/ittools.nix`).
   De SPA draait achter een service worker en laadt ~460 tool- en icoonchunks lazy. Zodra de

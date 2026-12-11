@@ -255,6 +255,23 @@ in
       description = "Lokale poort waarop linny-mcp luistert. Zie PORTS.md.";
     };
 
+    listenAddress = mkOption {
+      type = types.str;
+      default = "127.0.0.1";
+      description = ''
+        Adres waarop linny-mcp bindt, en meteen het adres waar nginx naartoe
+        proxyt (zelfde host, dus één waarheid).
+
+        Default loopback: nginx draait op dezelfde host en de MCP-SDK zet dan
+        automatisch DNS-rebinding-bescherming aan (elke niet-loopback Host wordt
+        403). Zet dit op een nebula-adres (bijv. `10.77.0.1`) om clients zonder
+        ssh-tunnel rechtstreeks te laten verbinden. Gevolg: die check vervalt,
+        en de poort staat open voor alles wat de nebula-interface trust -- de
+        bearer-token blijft dan het enige slot. De bind-safety van de server
+        accepteert loopback en RFC1918 en weigert publieke adressen en 0.0.0.0.
+      '';
+    };
+
     stateRoot = mkOption {
       type = types.str;
       default = "/var/lib/linny-mcp";
@@ -335,10 +352,9 @@ in
     ###### De upstream-service ###############################################
     services.linny-mcp = {
       enable = true;
-      # Loopback volstaat: nginx draait op dezelfde host. De bind-safety van de
-      # server (internal/config/bind.go) accepteert loopback en RFC1918 en weigert
-      # publieke adressen en 0.0.0.0 -- er is dus geen override nodig.
-      listenAddress = "127.0.0.1";
+      # Zie de optie `listenAddress`: loopback zolang nginx de enige client is,
+      # een nebula-adres als clients er zonder ssh-tunnel bij moeten.
+      listenAddress = cfg.listenAddress;
       port = cfg.port;
       publicHostname = cfg.domain;
       corpusPath = corpusDir;
@@ -356,6 +372,14 @@ in
       restartTriggers = [ config.age.secrets.linny-mcp-tokens.file ];
       # Zelfde reden als bij clone/git-sync: het tokenbestand ligt onder /run/keys.
       serviceConfig.SupplementaryGroups = [ "keys" ];
+      # Bindt de server op een adres dat pas bestaat zodra nebula@toorren up is
+      # (bijv. 10.77.0.1). De upstream-unit ordent alleen op `network.target`, en
+      # dan faalt de bind met EADDRNOTAVAIL; `Restart=on-failure` loopt daarna
+      # tegen de startlimiet aan en blijft in `failed` staan. Vandaar expliciet
+      # ordenen op de nebula-unit zodra we niet op loopback luisteren.
+    } // lib.optionalAttrs (cfg.listenAddress != "127.0.0.1") {
+      after = [ "nebula@toorren.service" ];
+      wants = [ "nebula@toorren.service" ];
     };
 
     # Corpus en state moeten BESTAAN voordat de unit start: ReadWritePaths
@@ -522,7 +546,7 @@ in
       # de well-known gewoon werkte.
       locations = {
       "/" = {
-        proxyPass = "http://127.0.0.1:${toString cfg.port}";
+        proxyPass = "http://${cfg.listenAddress}:${toString cfg.port}";
         # forceert HTTP/1.1 + Upgrade/Connection
         proxyWebsockets = true;
         # De aanbevolen headers zetten `Host $host`, en dat botst met de

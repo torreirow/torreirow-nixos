@@ -218,10 +218,14 @@
   services.linny-mcp-host = {
     enable = true;
     # Publiek endpoint met Authelia ervoor als OIDC-provider, voor de
-    # Claude-connector op mobiel. Lokale clients gaan nog steeds via de
-    # ssh-tunnel naar 127.0.0.1 -- die route blijft onveranderd bestaan.
+    # Claude-connector op mobiel.
     publicEndpoint = true;
     oidc.enable = true;
+    # Lokale clients (opencode op lobos) verbinden rechtstreeks over nebula op
+    # 10.77.0.1:8096 -- geen ssh-tunnel meer, dus geen rbw-afhankelijkheid.
+    # Nebula is een trusted interface, dus de host-firewall laat dit toe; het
+    # bearer-token blijft het slot. Zie de optie `listenAddress`.
+    listenAddress = "10.77.0.1";
     # Publieke route schrijfbaar: Claude Mobile/Online mag bestaande notities
     # wijzigen (nginx injecteert het schrijf-token read:*,write:*). Bewust aan;
     # gegate achter Authelia 2FA + de policy linny-mcp-write (group:admins).

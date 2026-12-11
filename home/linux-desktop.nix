@@ -120,15 +120,13 @@ services.meeting-record = {
   # whisperLanguage = "nl";
 };
 
-# Notitieboek als MCP-server, bereikbaar op 127.0.0.1:8096
-# (module: home/module/linny-mcp-tunnel). De server zelf draait op malandro en
-# staat niet publiek; ssh-toegang tot malandro is het toegangsbewijs.
-services.linny-mcp-tunnel = {
-  enable = true;
-  # host       = "malandro";  # default
-  # localPort  = 8096;        # default
-  # remotePort = 8096;        # default
-};
+# Notitieboek als MCP-server, rechtstreeks over nebula op 10.77.0.1:8096.
+# De ssh-tunnel (module: home/module/linny-mcp-tunnel) is hiermee vervallen: die
+# hing aan de rbw-agent en viel dus stil zodra de vault lockte. De module blijft
+# bestaan voor clients die geen nebula hebben.
+# services.linny-mcp-tunnel = {
+#   enable = true;
+# };
 
 # Clipboard-afbeeldingen naar Claude Code op malandro (module: home/module/clipbridge).
 # Alleen image/*; malandro heeft services.clipbridge.shim via linux-server.nix.

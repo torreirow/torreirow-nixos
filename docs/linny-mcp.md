@@ -66,7 +66,7 @@ weghalen:
 | **jouw bestaande notitie wijzigen** | **✗ geweigerd** | ✓ |
 | na promotie er weer bij | ✗ nooit meer | ✓ |
 
-**Stand per 2026-10-01** (change `add-linny-mcp-public-write`): het tunnel-token `claude-web`
+**Stand per 2026-10-01** (change `add-linny-mcp-public-write`): het lokale clienttoken `claude-web`
 draagt `read:*,write:*` — Claude Code/Desktop mag dus ook bestaande notities wijzigen. De publieke
 route blijft read-only tenzij de switch `publicWrite` aan staat (zie onder), en krijgt dan óók
 `read:*,write:*`.
@@ -116,7 +116,7 @@ omdat de policy **alléén** `linny` eist, moet wie de connector gebruikt óók 
 |-------------------------------------|------------------------------------------------|
 | `modules/linny-mcp.nix` | Wrapper: secrets, corpus, git-sync, indexer, validator, vhost |
 | `modules/linny-mcp-authz/` | Tokenvalidator + tests + `verify-live.sh` |
-| `home/module/linny-mcp-tunnel/` | Ssh-tunnel als home-manager user-service (lobos) |
+| `home/module/linny-mcp-tunnel/` | **Vervallen (2026-12-11)**: ssh-tunnel als home-manager user-service; lokale clients gaan nu rechtstreeks over nebula |
 | `secrets/linny-mcp-deploy-key.age` | **Read/write** deploy key voor torrlinny |
 | `secrets/linny-mcp-tokens.age` | Gehashte bearer-records (JSON-lines) |
 | `secrets/linny-mcp-nginx-token.age` | Nginx-snippet met het interne leestoken (`read:*`) |
@@ -126,8 +126,9 @@ omdat de policy **alléén** `linny` eist, moet wie de connector gebruikt óók 
 | `/var/lib/linny-mcp/state` | Wegwerp-index (SQLite + JSON) |
 | `/var/lib/linny-mcp/known_hosts` | Buiten de working tree, anders synct git-sync 'm mee |
 
-Poort 8096 (linny-mcp) en 8097 (de validator), beide op `127.0.0.1`. De server weigert publieke
-adressen en `0.0.0.0`; TLS termineert in de nginx op dezelfde host.
+Poort 8096 (linny-mcp) en 8097 (de validator). De validator blijft op `127.0.0.1`. linny-mcp bindt
+op `services.linny-mcp-host.listenAddress`: default `127.0.0.1`, op malandro `10.77.0.1` (nebula).
+De server weigert publieke adressen en `0.0.0.0`; TLS termineert in de nginx op dezelfde host.
 
 ## Twee routes naar binnen
 
@@ -136,42 +137,56 @@ Er zijn twee wegen naar dezelfde server, met een verschillend slot en verschille
 ```
                                      malandro
 lobos                                ┌──────────────────────────────┐
-  Claude Code ──┐                    │                              │
-                ├─► 127.0.0.1:8096 ══╪═ssh═► 127.0.0.1:8096 ────────┼─► linny-mcp
-  Claude Desktop┘                    │            ▲                 │   (read + write)
-        linny-mcp-tunnel.service     │            │                 │
-                                     │       nginx:443 ─────────────┼─► leestoken
-telefoon / claude.ai                 │            │ auth_request    │
-  Claude Mobile ─────────────────────┼─────►      ▼                 │
-  Claude Online                      │       linny-mcp-authz :8097  │
-                                     │            │ introspection   │
-                                     │            ▼                 │
-                                     │       Authelia :9091         │
+  opencode ─────► 10.77.0.1:8096 ────┼──► 10.77.0.1:8096 ───────────┼─► linny-mcp
+                 (nebula, token)     │                              │   (read + write)
+                                     │                              │
+telefoon / claude.ai                 │                              │
+  Claude Mobile ─────────────────────┼──► nginx:443 ────────────────┼─► leestoken
+  Claude Online                      │       │ auth_request         │
+                                     │       ▼                      │
+                                     │  linny-mcp-authz :8097       │
+                                     │       │ introspection        │
+                                     │       ▼                      │
+                                     │  Authelia :9091              │
                                      └──────────────────────────────┘
 ```
 
-| | tunnel | publieke route |
+| | nebula-route | publieke route |
 |------------|---------------------------|-----------------------------------------|
-| slot | ssh-toegang tot malandro | Authelia-inlog met 2FA + `group:linny` |
+| slot | bearer-token + nebula-toegang (firewall: alleen `lobos`) | Authelia-inlog met 2FA + `group:linny` |
 | token | `read:*`, `write:*` | `read:*`, of `read:*,write:*` als de switch aan staat |
 | schrijven | ja, volledig | alleen als `publicWrite = true` |
-| clients | Claude Code, Desktop | Claude Mobile, Online |
+| clients | opencode op lobos | Claude Mobile, Online |
 
-De tunnel presenteert het `claude-web`-token rechtstreeks en is dus altijd schrijfbaar. De
+De nebula-route presenteert het `claude-web`-token rechtstreeks en is dus altijd schrijfbaar. De
 publieke route is standaard read-only doordat nginx het clienttoken **omwisselt** voor een vast
 intern token — van oudsher een leestoken (`read:*`). Dat is geen netwerk-eigenschap maar een
 nginx-token-swap, en precies daarom schakelbaar (zie onder).
 
-### De tunnel
+### De nebula-route (sinds 2026-12-11; vervangt de ssh-tunnel)
 
-Een home-manager user-service, `home/module/linny-mcp-tunnel`. Twee dingen daarin zijn geen detail:
+Lokale clients verbinden op `http://10.77.0.1:8096/mcp` met het token uit
+`~/.config/opencode/linny-token`. Drie dingen zijn geen detail:
 
-- **`SSH_AUTH_SOCK` moet expliciet.** De systemd-user-manager erft je shell-omgeving niet en zet
-  zelf `%t/gcr/ssh` (gnome-keyring). Die agent kent de malandro-sleutel niet en meldt
-  `agent refused operation` — misleidend, want er ís een agent, alleen de verkeerde. De sleutel
-  komt uit rbw: `%t/rbw/ssh-agent-socket`.
-- **`ExitOnForwardFailure=yes`.** Zonder dit blijft ssh draaien terwijl de forward mislukte, en lijkt
-  de unit gezond terwijl geen enkele client verbinding maakt.
+- **Waarom geen loopback meer.** De MCP-SDK zet DNS-rebinding-bescherming automatisch aan zodra de
+  listener loopback is, en weigert dan elke niet-loopback `Host`. Bind je op het nebula-adres
+  (RFC1918, toegestaan door de bind-safety), dan vervalt die check en kan een client direct
+  verbinden. De nginx-proxy erft dat: `proxyPass` volgt `listenAddress`.
+- **Nebula-firewall, niet de host-firewall.** `nebula.toorren` is een trusted interface, dus de
+  host-firewall laat alles door; de poortwachter is `firewall.inbound` in `modules/nebula.nix`.
+  Daar staat `8096/tcp` alleen open voor `host = "lobos"`.
+- **Unit-orde.** De server bindt op een adres dat pas bestaat als `nebula@toorren` up is. De
+  upstream-unit ordent alleen op `network.target`, en met `Restart=on-failure` eindigt een
+  EADDRNOTAVAIL-bind in `failed`. Daarom zet de wrapper `after`/`wants` op `nebula@toorren.service`
+  zodra `listenAddress` niet loopback is.
+
+**Wat dit vervangt.** Tot 2026-12-11 liep de lokale route via `services.linny-mcp-tunnel`: een
+home-manager user-service met `ssh -N -L 8096:127.0.0.1:8096 malandro`. Die hing aan de rbw-agent
+voor de malandro-sleutel (`SSH_AUTH_SOCK=%t/rbw/ssh-agent-socket`), en viel dus stil zodra de vault
+lockte (`lock_timeout: 7200`) — `Load key ...: invalid format` plus `Permission denied`, in een
+herstart-lus. De module blijft in de repo voor clients zonder nebula, maar is op lobos uit.
+Nadeel van de nieuwe route: het token gaat als platte HTTP-header door nebula (zichtbaar voor root
+op beide hosts), en poort 8096 staat open voor wat `firewall.inbound` toestaat.
 
 ### De publieke route: Authelia als OIDC-provider, niet als forward-auth
 
@@ -338,7 +353,7 @@ tokenbestand namelijk eenmalig bij start en herlaadt nooit.
 
 | Geheim | Waar het heen gaat | Wanneer roteren |
 |---------------------------------|--------------------------------|------------------------|
-| `linny-mcp-tokens.age` | Vaultwarden + tunnel-clients | bij verlies of vertrek |
+| `linny-mcp-tokens.age` | Vaultwarden + lokale clients (nebula-route) | bij verlies of vertrek |
 | `linny-mcp-nginx-token.age` | nergens; nginx ↔ linny-mcp | vrij, genereer opnieuw |
 | `linny-mcp-nginx-write-token.age` | nergens; nginx ↔ linny-mcp (schrijf) | vrij, genereer opnieuw |
 | `linny-mcp-authz-secret.age` | nergens; validator ↔ Authelia | idem |

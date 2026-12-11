@@ -45,13 +45,14 @@
           # verbinding ~30s kost (subscriptions/listen ack timed out) vóór de fallback.
           protocol = "legacy";
         };
-        # LinnyTRW: het notitieboek (linny-mcp op malandro) via de lokale ssh-tunnel
-        # (services.linny-mcp-tunnel, 127.0.0.1:8096). Het `claude-web`-token
+        # LinnyTRW: het notitieboek (linny-mcp op malandro) rechtstreeks over
+        # nebula -- malandro's nebula-interface is een trusted interface, dus
+        # geen ssh-tunnel en geen rbw-afhankelijkheid meer. Het `claude-web`-token
         # (read:*,write:*, uit Vaultwarden) staat buiten de nix-store in
         # ~/.config/opencode/linny-token. Zie docs/linny-mcp.md.
         mcp.servers.linny = {
           type = "remote";
-          url = "http://127.0.0.1:8096/mcp";
+          url = "http://10.77.0.1:8096/mcp";
           headers.Authorization = "Bearer {file:~/.config/opencode/linny-token}";
         };
         compaction = {

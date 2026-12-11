@@ -34,7 +34,9 @@ let
   hosts = {
     malandro = {
       ip = "10.77.0.1";
-      inbound = [ ];
+      inbound = [
+        { port = 8096; proto = "tcp"; host = "lobos"; } # linny-mcp (modules/linny-mcp.nix)
+      ];
     };
     lobos = {
       ip = "10.77.0.2";
