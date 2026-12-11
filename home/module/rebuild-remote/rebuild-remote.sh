@@ -97,22 +97,45 @@ cmd=(nixos-rebuild "$action" --flake "$FLAKE#$host")
 cmd+=("${subst_args[@]}" "$@")
 
 echo "→ ${cmd[*]}"
-nice -n 15 ionice -c3 "${cmd[@]}" || exit $?
+nice -n 15 ionice -c3 "${cmd[@]}"
+rc=$?
 
-# --- Derivaties meekopiëren en vastzetten (vulnix) -------------------------
-# --target-host kopieert alleen outputs; zonder de .drv's kan vulnix de closure
-# niet herleiden (zie docs/vuln-radar.md). Een gekopieerde .drv zonder GC-root
-# verdwijnt bij de volgende garbage collection, dus de toplevel-.drv wordt op
-# de doelhost een GC-root; die houdt via zijn referenties alle input-.drv's vast.
+# --- Inventaris voor vuln-radar op malandro -------------------------------
+# --target-host kopieert alleen outputs. Vulnix heeft de .drv-closure nodig, en
+# die staat na de build alleen op lobos. Daarom gaat de closure van élke host
+# naar malandro (niet naar de doelhost) en wordt daar een GC-root in
+# /nix/var/nix/gcroots/vuln-radar/<host>. vulnix-json.service scant per root
+# dagelijks; hier wordt hij direct op de achtergrond gestart. Zie docs/vuln-radar.md.
+VULN_HOST="${VULN_HOST:-malandro.local}"
+# Alleen als de doelhost echt op dit systeem staat: nixos-rebuild meldt ook een
+# fout als het systeem wel is geactiveerd maar één unit faalt (status 4).
+deployed=0
 if [[ $action =~ ^(switch|boot)$ ]]; then
-    toplevel="$FLAKE#nixosConfigurations.$host.config.system.build.toplevel"
-    gcroot="/nix/var/nix/gcroots/rebuild-remote-system-drv"
-    echo "→ derivaties naar $target kopiëren en vastzetten (vulnix)"
-    if drv="$(nix path-info --derivation "$toplevel")" \
-        && nix copy --derivation "${subst_args[@]}" --to "ssh://$target" "$drv" \
-        && ssh -t "$target" sudo ln -sfn "$drv" "$gcroot"; then
-        echo "✓ $gcroot -> $drv"
-    else
-        echo "! derivaties kopiëren/vastzetten mislukt; vulnix valt terug op onbekend" >&2
+    case "$action" in
+        switch) live_link=/run/current-system ;;
+        boot)   live_link=/nix/var/nix/profiles/system ;;
+    esac
+    want="$(nix eval --raw "$FLAKE#nixosConfigurations.$host.config.system.build.toplevel.outPath" 2>/dev/null)"
+    # tail: malandro print een banner op stdout bij elke ssh-sessie.
+    have="$(ssh "$target" readlink -f "$live_link" 2>/dev/null | tail -n1)"
+    if [[ -n $want && $want == "$have" ]]; then
+        deployed=1
+        [[ $rc -eq 0 ]] || echo "! nixos-rebuild gaf exit $rc, maar $target staat op het nieuwe systeem"
     fi
 fi
+
+if [[ $deployed -eq 1 ]]; then
+    toplevel="$FLAKE#nixosConfigurations.$host.config.system.build.toplevel"
+    gcroot="/nix/var/nix/gcroots/vuln-radar/$host"
+    echo "→ inventaris van $host naar $VULN_HOST (vuln-radar)"
+    if drv="$(nix path-info --derivation "$toplevel")" \
+        && nix copy --derivation "${subst_args[@]}" --to "ssh://$VULN_HOST" "$drv" \
+        && ssh "$VULN_HOST" sudo ln -sfn "$drv" "$gcroot" \
+        && ssh "$VULN_HOST" sudo systemctl start --no-block vulnix-json.service; then
+        echo "✓ $VULN_HOST:$gcroot -> $drv (vulnix-scan gestart)"
+    else
+        echo "! inventaris naar $VULN_HOST mislukt; vuln-radar houdt de vorige scan van $host" >&2
+    fi
+fi
+
+exit $rc

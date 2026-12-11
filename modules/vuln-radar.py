@@ -441,8 +441,17 @@ def nvd_lookup(cve):
     return None, []
 
 
+VULNIX_DIR = os.environ.get("VULNIX_DIR", "/var/lib/vulnix")
+
+
 def vulnix_match(asset, pkg, installed, contexts):
-    path = "/var/lib/vulnix/vulnix.json"
+    # Per host een eigen vulnix-scan (<host>.json), gemaakt op malandro uit de
+    # .drv-closure die rebuild-remote daar vastzet. Geen bestand = geen data
+    # voor deze host (niet terugvallen op die van een andere host).
+    name = asset_name(asset)
+    if not name or "/" in name or name.startswith("."):
+        return None
+    path = os.path.join(VULNIX_DIR, f"{name}.json")
     try:
         with open(path, "r", encoding="utf-8") as fh:
             data = json.load(fh)

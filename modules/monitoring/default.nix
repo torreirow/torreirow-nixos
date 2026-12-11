@@ -6,7 +6,7 @@
   ];
     services.vulnix-exporter.enable = true;
     services.vulnix-exporter.port = 9109;
-    services.vulnix-exporter.interval = "monthly";  # of "1M"
+    services.vulnix-exporter.interval = "daily";
 
     services.wifi-ssid-monitor.enable = true;
     services.wifi-ssid-monitor.watchSSIDs = [ "Peperbus" ];

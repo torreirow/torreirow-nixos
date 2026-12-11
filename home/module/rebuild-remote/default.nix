@@ -1,7 +1,7 @@
 # Home-manager module: `rebuild-remote <malandro|mpenzi> [actie]` -- bouwt op
 # lobos en activeert op de doelhost via --target-host. Test eerst de eigen
-# substituters en laat onbereikbare weg; kopieert voor malandro ook de .drv's
-# zodat vulnix werkt. Zie het script voor details.
+# substituters en laat onbereikbare weg; zet de .drv-closure als inventaris
+# naar malandro (vuln-radar). Zie het script voor details.
 { pkgs, ... }:
 
 {

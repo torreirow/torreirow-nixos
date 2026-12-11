@@ -230,6 +230,31 @@ class PhpPrecedenceTests(unittest.TestCase):
             VR.vulnix_match = old_vulnix
 
 
+class VulnixPerHostTests(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.old_dir = VR.VULNIX_DIR
+        VR.VULNIX_DIR = self.tmp.name
+        with open(os.path.join(self.tmp.name, "hostA.json"), "w") as fh:
+            json.dump([{"name": "linux-6.18.66", "pname": "linux", "version": "6.18.66",
+                        "affected_by": ["CVE-2026-11"]}], fh)
+
+    def tearDown(self):
+        VR.VULNIX_DIR = self.old_dir
+        self.tmp.cleanup()
+
+    def test_reads_own_host_file(self):
+        res = VR.vulnix_match({"_name": "hostA"}, "linux", "6.18.66", {})
+        self.assertEqual([r["cve"] for r in res], ["CVE-2026-11"])
+
+    def test_other_host_has_no_data(self):
+        self.assertIsNone(VR.vulnix_match({"_name": "hostB"}, "linux", "6.18.66", {}))
+
+    def test_unsafe_name_is_rejected(self):
+        self.assertIsNone(VR.vulnix_match({"_name": "../hostA"}, "linux", "6.18.66", {}))
+
+
 def _state():
     def pkg(name, cves):
         return {"source": "nix", "package": name, "installed": "1.0", "status": "affected", "cves": cves}

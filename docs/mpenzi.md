@@ -31,7 +31,8 @@ command nixos-rebuild switch --flake .#mpenzi --target-host wtoorren@mpenzi --su
 ```
 
 Korter: `rebuild-remote mpenzi` (home/module/rebuild-remote) kiest zelf `mpenzi.local` of
-Nebula `10.77.0.3` en slaat een onbereikbare eigen substituter (attic) over.
+Nebula `10.77.0.3`, slaat een onbereikbare eigen substituter (attic) over en zet de
+inventaris voor vuln-radar op malandro (`docs/vuln-radar.md`).
 
 - `command` omzeilt de alias `nixos-rebuild` = `sudo nixos-rebuild`; als root ontbreekt de
   rbw-ssh-agent (`Permission denied (publickey)`). Zie de valkuilen in `docs/nieuwe-laptop.md`.
