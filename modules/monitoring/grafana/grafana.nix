@@ -131,8 +131,13 @@ in
       };
     };
 
+    # Sinds Grafana 13 is de Prometheus-datasource geen ingebouwde plugin meer.
+    # declarativePlugins vervangt de hele plugin-map, dus hij moet hier expliciet
+    # bij; anders "Could not find plugin definition for data source" en tonen alle
+    # dashboards "No data".
     declarativePlugins = with pkgs.grafanaPlugins; [
       grafana-piechart-panel
+      prometheus
     ];
   };
 
