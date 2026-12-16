@@ -47,8 +47,8 @@ dec juicefs-rsa-key.age | ssh "$BOBA" 'sudo tee /etc/juicefs/rsa-key.pem >/dev/n
   echo "JFS_RSA_PASSPHRASE=$(dec juicefs-format-passphrase.age)"
 } | ssh "$BOBA" 'sudo tee /etc/juicefs/juicefs.env >/dev/null && sudo chmod 0400 /etc/juicefs/juicefs.env'
 
-echo "== 4. JuiceFS-client (v1.2.3) =="
-ssh "$BOBA" 'command -v juicefs >/dev/null || { cd /tmp && curl -fsSL -o j.tgz https://github.com/juicedata/juicefs/releases/download/v1.2.3/juicefs-1.2.3-linux-amd64.tar.gz && tar xzf j.tgz juicefs && sudo install -m0755 juicefs /usr/local/bin/juicefs && rm -f j.tgz juicefs; }'
+echo "== 4. JuiceFS-client (v1.4.2) =="
+ssh "$BOBA" 'command -v juicefs >/dev/null || { cd /tmp && curl -fsSL -o j.tgz https://github.com/juicedata/juicefs/releases/download/v1.4.2/juicefs-1.4.2-linux-amd64.tar.gz && tar xzf j.tgz juicefs && sudo install -m0755 juicefs /usr/local/bin/juicefs && rm -f j.tgz juicefs; }'
 
 echo "== 5. Volume formatteren (encrypted) — ALLEEN als nog niet geformatteerd =="
 ssh "$BOBA" 'sudo bash -c "set -a; . /etc/juicefs/juicefs.env; set +a; juicefs status postgres://juicefs@localhost:5432/juicefs_meta >/dev/null 2>&1 || juicefs format --storage s3 --bucket https://wto-s3-bucket.s3.eu-central-1.amazonaws.com --encrypt-rsa-key /etc/juicefs/rsa-key.pem postgres://juicefs@localhost:5432/juicefs_meta juicefs"'

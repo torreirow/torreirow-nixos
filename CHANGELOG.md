@@ -7,6 +7,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## NEXT VERSION
 
 ### Fixed
+- **JuiceFS-metadump faalde sinds 10 dec na de nixpkgs 26.11-upgrade** (`hosts/bobadela1/`, malandro).
+  De 1.4.2-client verwacht `jfs_node.tier_id` en drie nieuwe metadatatabellen; bobadela1 draaide nog
+  1.2.3 en de lokale replica miste die kolommen, waardoor `juicefs-meta-dump.service` dagelijks faalde
+  (`column "tier_id" does not exist`). Bobadela1 is naar JuiceFS 1.4.2 gemigreerd (eerste mount
+  migreert de metadata-DB automatisch; oude binary bewaard), het replica-schema is gelijkgetrokken,
+  `repl` heeft SELECT op de nieuwe tabellen en de subscription is met `REFRESH PUBLICATION` bijgewerkt.
+  De dump-service slaagt weer.
 - **it-tools bleef zichzelf herladen, vooral bij typen in de zoekbalk** (`modules/ittools.nix`).
   De SPA draait achter een service worker en laadt ~460 tool- en icoonchunks lazy. Zodra de
   Authelia-sessie wegvalt (`inactivity = 5m`), gaf `auth_request` op elke chunk een 401 → 302

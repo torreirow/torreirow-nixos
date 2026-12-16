@@ -33,7 +33,7 @@ JuiceFS-mount (POSIX, client-side AES256-GCM+RSA encrypted)
 | PostgreSQL 16 | cluster `main`; drop-in `/etc/postgresql/16/main/conf.d/juicefs.conf` (`wal_level=logical`, `listen_addresses='localhost,192.168.2.67'`) |
 | Rollen | `juicefs` (LOGIN, owner van db `juicefs_meta`), `repl` (REPLICATION LOGIN, voor de subscriber) |
 | pg_hba | `juicefs_meta` — `juicefs` vanaf 127.0.0.1/::1, `repl` vanaf 192.168.2.52/32 (scram-sha-256) |
-| JuiceFS | client v1.2.3 in `/usr/local/bin/juicefs`; volume `juicefs`, `aes256gcm-rsa`, `--backup-meta 1h` |
+| JuiceFS | client v1.4.2 in `/usr/local/bin/juicefs` (oud: `/usr/local/bin/juicefs-1.2.3`); volume `juicefs`, `aes256gcm-rsa`, `--backup-meta 1h` |
 | Secrets | `/etc/juicefs/juicefs.env` (root 0400: ACCESS_KEY/SECRET_KEY/META_PASSWORD/JFS_RSA_PASSPHRASE) + `/etc/juicefs/rsa-key.pem` (root 0400) |
 | Mount | systemd `juicefs-nextcloud.service` → `/mnt/ncdata`, cache `/var/jfsCache` (20 GB), non-writeback |
 | Boot-ordering | drop-in `docker.service.d/10-juicefs-ncdata.conf`: `After=/Requires=juicefs-nextcloud.service` (voorkomt dat AIO op een lege datadir start) |
@@ -145,6 +145,31 @@ sudo systemctl disable --now wake-bobadela1.timer    # tijdelijk uit
   `192.168.2.67` / publication `juicefs_pub`.
 - rustic-backup dekt de metadata **automatisch**: `pg-dump.service` draait `pg_dumpall` = incl.
   `juicefs_meta_replica`. Er staat **geen** juicefs-mount in de rustic-bronnen (geen S3→S3-recursie).
+
+## Upgrade naar JuiceFS 1.4.2 (2026-12-16)
+
+De nixpkgs 26.11-update bracht op malandro JuiceFS 1.3.1 → 1.4.2. Sinds 10 dec faalde daardoor
+`juicefs-meta-dump.service` met `column "tier_id" does not exist`: 1.4.2 leest `jfs_node.tier_id`
+uit de replica, terwijl bobadela1 nog 1.2.3 draaide. Daarom zijn bobadela1 én het replica-schema
+naar 1.4.2 gemigreerd:
+
+- **Bobadela1:** AIO-containers + Docker + JuiceFS-mount gestopt; officiële `juicefs-1.4.2`
+  (checksum geverifieerd) geïnstalleerd naast de oude binary `/usr/local/bin/juicefs-1.2.3`.
+  De eerste mount met 1.4.2 migreert de metadata-DB automatisch: `jfs_node.tier_id` plus de
+  tabellen `jfs_change_log`, `jfs_delegation_token` en `jfs_user_group_quota`. Daarna
+  `ALTER TABLE jfs_setting ALTER COLUMN value TYPE text` en `GRANT SELECT` op de nieuwe tabellen
+  aan `repl` (incl. `ALTER DEFAULT PRIVILEGES`). Op de publisher is de nieuwe kolom `tier_id`
+  onderdeel van `juicefs_pub`.
+- **Malandro-replica:** subscription kort disabled, dezelfde schema-migratie met de hand toegepast
+  (logische replicatie neemt geen DDL over), subscription weer enabled en met
+  `ALTER SUBSCRIPTION juicefs_sub REFRESH PUBLICATION` de drie nieuwe tabellen toegevoegd. Alle
+  tabellen staan op `srsubstate = 'r'`; `juicefs-meta-dump.service` slaagt weer.
+- **Backups vóór de migratie:** `/var/backups/juicefs-pre-1.4.2/` op bobadela1 (pg_dump) en
+  `/root/juicefs-pre-1.4.2/` op malandro (oude JSON-dump + pg_dump replica).
+- **Let op bij volgende JuiceFS-upgrades:** de nieuwe client migreert de publisher-DB zelf, maar
+  de replica moet dezelfde DDL krijgen en nieuwe tabellen moeten `SELECT`-rechten voor `repl`
+  hebben en via `REFRESH PUBLICATION` aan de subscription worden toegevoegd. Test vooraf op een
+  kloon-DB met `juicefs format`/`mount` van de nieuwe versie.
 
 ## ⚠️ Kritieke aandachtspunten
 
