@@ -271,3 +271,16 @@ Boaz-plug mee (o.a. 9 nov 23:15). De `device_id` is weg; "Geur bloembak uit" had
 
 Backups: `automations.yaml.pre-hernoem`, `automations.yaml.pre-boazplug`,
 `.storage/core.entity_registry.pre-hernoem`, `.storage/lovelace.dashboard_toorren.pre-hernoem`.
+
+## Thermostaat-Boaz (2026-12-19)
+
+`climate.thermostaat_boaz` (Zigbee2MQTT TRV, `0xa4c138d82cb8358e`). Twee automations in
+`/var/lib/homeassistant/automations.yaml`:
+
+- **`2026121901` "Thermostaat-Boaz naar 10 °C om 21:30"** — dagelijks 21:30 → `climate.set_temperature`
+  naar 10 °C.
+- **`2026121902` "Thermostaat-Boaz verwarmt - Signal melding"** — `hvac_action` idle → heating →
+  `notify.signal_maria` met kamertemperatuur en doeltemperatuur.
+
+Backup: `automations.yaml.bak-claude-boazthermostaat-20261219-114845`. Na reload staan beide
+automations `on`.
