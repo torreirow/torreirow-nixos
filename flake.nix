@@ -32,6 +32,8 @@
     ragenx.inputs.nixpkgs.follows = "nixpkgs";
     rbw.url = "github:torreirow/rbw";
     rme.url = "github:mipmip/rme";
+    nivis.url = "github:nivis-project/nivis";
+    nivis.inputs.nixpkgs.follows = "nixpkgs";
     huphop.url = "github:mipmip/huphop";
     lif.url = "github:rierek/lif";
     solidtime-waybar.url = "github:torreirow/solidtime-waybar";
@@ -59,7 +61,7 @@
 
 
 
-  outputs = inputs@{ self, nixpkgs, unstable, home-manager, agenix, nixvim, bmc, homeage, dirty-repo-scanner, race, brigit, jsonify-aws-dotfiles, nixpkgs-2505, nixpkgs-2511, nixpkgs-luca, openspec, teejay, parsh, specgetty, soltty, ragenx, rme, walker, solidtime-waybar, hyprquickframe, rbw, linny-web, linny-mcp, dindoa, huphop, lif, wayle-src}:
+  outputs = inputs@{ self, nixpkgs, unstable, home-manager, agenix, nixvim, bmc, homeage, dirty-repo-scanner, race, brigit, jsonify-aws-dotfiles, nixpkgs-2505, nixpkgs-2511, nixpkgs-luca, openspec, teejay, parsh, specgetty, soltty, ragenx, rme, walker, solidtime-waybar, hyprquickframe, rbw, linny-web, linny-mcp, dindoa, huphop, lif, wayle-src, nivis}:
   let 
     system = "x86_64-linux";
     extraPkgs= { pkgs, ...}: {
@@ -146,7 +148,7 @@
         extraPkgs
         agenix.nixosModules.default
         ./hosts/lobos/configuration.nix
-        { environment.systemPackages = [ huphop.packages.${system}.default ]; }
+        { environment.systemPackages = [ huphop.packages.${system}.default nivis.packages.${system}.nivis ]; }
         ./modules/tnaws.nix
         ./modules/jiratui.nix
       ];

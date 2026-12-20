@@ -953,7 +953,8 @@
         "teejay": "teejay",
         "unstable": "unstable",
         "walker": "walker",
-        "wayle-src": "wayle-src"
+        "wayle-src": "wayle-src",
+        "nivis": "nivis"
       }
     },
     "solidtime-waybar": {
@@ -1123,6 +1124,26 @@
       "original": {
         "owner": "torreirow",
         "repo": "wayle",
+        "type": "github"
+      }
+    },
+    "nivis": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795638885,
+        "narHash": "sha256-q5GzKAdNgMUaIu5dnYDyygoV2cB1Rpl3ga/i9dUUQcU=",
+        "owner": "nivis-project",
+        "repo": "nivis",
+        "rev": "5f6ba16bb3ea085d2e4c74e268eb22bc6398d93b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nivis-project",
+        "repo": "nivis",
         "type": "github"
       }
     }
