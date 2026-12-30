@@ -294,7 +294,7 @@ in
         };
 
         "profile moooi"= {
-          role_arn = "arn:aws:iam::014756588884:role/TechnativeRole";
+          role_arn = "arn:aws:iam::014756588884:role/landing_zone_devops_administrator";
           region = "eu-west-1";
           output = "json";
           group = "moooi";
@@ -313,6 +313,22 @@ in
             output = "json";
             region = "eu-central-1";
             role_arn = "arn:aws:iam::267166554494:role/TechnativeRole";
+            source_profile = "technative";
+          };
+
+        "profile IIT-AM-NonProduction" = {
+            group = "Improvement IT";
+            output = "json";
+            region = "eu-central-1";
+            role_arn = "arn:aws:iam::228586924638:role/landing_zone_devops_administrator";
+            source_profile = "technative";
+          };
+
+        "profile IIT-AM-Production" = {
+            group = "Improvement IT";
+            output = "json";
+            region = "eu-central-1";
+            role_arn = "arn:aws:iam::376840522706:role/landing_zone_devops_administrator";
             source_profile = "technative";
           };
       }

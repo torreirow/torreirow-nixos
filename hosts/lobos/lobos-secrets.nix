@@ -71,6 +71,16 @@ wg-tn_arkana-private-key = {
   mode = "0400";
   owner = "root";
 };
+
+# Wazuh agent op lobos (centrale Wazuh manager op malandro).
+wazuh-authd-password = {
+  file = ../../secrets/wazuh-authd-password.age;
+  path = "/run/secrets/wazuh-authd-password";
+  owner = "root";
+  group = "root";
+  mode = "0400";
+};
+
 };
   };
 

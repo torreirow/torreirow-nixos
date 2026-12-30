@@ -126,15 +126,28 @@ fi
 
 if [[ $deployed -eq 1 ]]; then
     toplevel="$FLAKE#nixosConfigurations.$host.config.system.build.toplevel"
+    drv="$(nix path-info --derivation "$toplevel" 2>/dev/null || true)"
     gcroot="/nix/var/nix/gcroots/vuln-radar/$host"
     echo "→ inventaris van $host naar $VULN_HOST (vuln-radar)"
-    if drv="$(nix path-info --derivation "$toplevel")" \
+    if [[ -n $drv ]] \
         && nix copy --derivation "${subst_args[@]}" --to "ssh://$VULN_HOST" "$drv" \
         && ssh "$VULN_HOST" sudo ln -sfn "$drv" "$gcroot" \
         && ssh "$VULN_HOST" sudo systemctl start --no-block vulnix-json.service; then
         echo "✓ $VULN_HOST:$gcroot -> $drv (vulnix-scan gestart)"
     else
         echo "! inventaris naar $VULN_HOST mislukt; vuln-radar houdt de vorige scan van $host" >&2
+    fi
+
+    # Alleen na switch: de unitcheck leest /etc van de draaiende generatie.
+    # Hosts met vulnflow krijgen de drv-closure voor hun lokale vulnix-scan.
+    if [[ $action == switch && -n $drv ]] \
+        && ssh "$target" 'test -e /etc/systemd/system/vulnflow-scan.service' >/dev/null 2>&1; then
+        echo "→ drv-closure van $host naar $target (vulnflow)"
+        if nix copy --derivation "${subst_args[@]}" --to "ssh://$target" "$drv"; then
+            echo "✓ vulnflow: drv-closure op $target aanwezig"
+        else
+            echo "! drv-closure naar $target kopiëren mislukt; lokale vulnix-scan kan falen" >&2
+        fi
     fi
 fi
 

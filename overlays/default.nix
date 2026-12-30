@@ -6,6 +6,7 @@ final: prev:
 
   spogo = prev.callPackage ../pkgs/spogo { };
 
+
   spotify-now = final.callPackage ../pkgs/spotify-now { };
 
   inherit (import ./ssmsh.nix final prev) ssmsh;

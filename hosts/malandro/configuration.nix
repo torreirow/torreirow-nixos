@@ -96,6 +96,20 @@
 
   services.torrlinny.enable = true;
 
+  # Centraal zicht en compliance: Wazuh manager + indexer + dashboard op
+  # malandro (nixendpoint-protection/modules/wazuh.nix). PKI en credentials
+  # worden eenmalig gegenereerd in /var/lib/secrets/wazuh.
+  services.endpointProtection.wazuh = {
+    enable = true;
+    # Malandro heeft 8 GB RAM; houd de JVM-heap klein.
+    heapSize = "256m";
+    extraCertificateSans = [
+      "DNS:malandro.home"
+      "IP:192.168.2.52"
+      "IP:10.77.0.1"
+    ];
+  };
+
   # Solidtime tijdregistratie (modules/solidtime.nix): app + scheduler + queue +
   # gotenberg in containers, nginx op solidtime.toorren.net. Database is de
   # inheemse PostgreSQL van malandro (geen db-container); DB_HOST in het
@@ -556,7 +570,9 @@ environment.variables.EDITOR = "vim";
   
   nix.settings.trusted-public-keys= [
     "cache-key:XR6zauyKza9AMuNDgp7eo91xxCpXaU4D8SKvZw/Mu0Q="
+    "wazuh.cachix.org-1:NflEnqc62gXNPSzRtdOmuzDyfGK7yrTc6C2znraX3B8="
   ];
+  nix.settings.substituters = [ "https://wazuh.cachix.org" ];
 
   nix.settings.trusted-users = [
   "root"

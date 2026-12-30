@@ -51,6 +51,7 @@ programs.firefox = {
 };
 
 environment.systemPackages = with pkgs; [
+    veracrypt
     gitleaks  # pre-commit secret-scan (.githooks/pre-commit); anders nix run, verdwijnt bij gc
     rustdesk-flutter  # meekijken op mpenzi via Nebula (docs/mpenzi.md)
     m32edit
@@ -139,10 +140,16 @@ environment.systemPackages = with pkgs; [
     granted
     gum
     hitori # sudoku game
-    home-manager
+    # home-manager CLI gebruikt inetutils alleen voor `hostname`; vervang
+    # die dependency door hostname-debian zodat inetutils (talk/rsh/telnet)
+    # niet meer in de system-closure zit.
+    (home-manager.override { inetutils = hostname-debian; })
     hugo
     iagno # go game
-    inetutils
+    # inetutils verwijderd (talk/rsh/telnet en andere legacy-clients); de
+    # nog nuttige tools traceroute/whois staan hieronder expliciet.
+    traceroute
+    whois
     kdePackages.kcalc
     kdePackages.powerdevil
     kitty

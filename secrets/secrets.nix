@@ -190,4 +190,9 @@ in
   # Spotify-login van Maaike op mpenzi (epic nixos-kzxu): volledige prefs incl. autologin-token,
   # landt via agenix op /home/maaike/.config/spotify/prefs. Alleen mpenzi + users.
   "spotify-maaike.age".publicKeys = users ++ [ mpenzi ];
+
+  # Wazuh agent op lobos en mpenzi: enrollment-password van de Wazuh manager op
+  # malandro. Per host + users. (Het publieke CA-certificaat staat onversleuteld
+  # in hosts/lobos/wazuh-ca.pem.)
+  "wazuh-authd-password.age".publicKeys = users ++ [ wtoorren_workstation mpenzi ];
 }

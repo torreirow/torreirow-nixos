@@ -22,6 +22,7 @@ ssh wtoorren@10.77.0.3 sudo herstel-app maaike nextcloud     # of: bitwarden zap
 | Signal    | geen (config bevat een sleutel)                 | alleen uitleg                  | opnieuw koppelen met QR-code          |
 | Firefox   | policy: Bitwarden + uBlock Origin               | altijd actief                  | Bitwarden-extensie inloggen           |
 | Chrome    | policy: Bitwarden + uBlock Origin Lite          | altijd actief                  | Bitwarden-extensie inloggen           |
+| OnlyOffice | EGH-fonts in `~/.fonts/egh` (Letter Gothic Std, Blenda Script) | altijd actief | niets                          |
 
 Thunderbird: policy voor offline-synchronisatie staat er. Het Gmail-account (OAuth) komt later en
 blijft handwerk.

@@ -43,7 +43,9 @@ in
       # Vertrouw lokale Docker container subnets voor relay (containers die via
       # host.docker.internal mailen). 172.16.0.0/12 dekt Docker's standaard
       # address pool, dus ook nieuwe user-defined netwerken (cap-net e.d.).
-      mynetworks = [ "127.0.0.0/8" "[::1]/128" "172.16.0.0/12" "192.168.2.67/32" ];
+      # 10.77.0.2/32 is uitsluitend lobos over Nebula (Nebula-firewall opent
+      # poort 25 alleen voor host lobos, zie modules/nebula.nix).
+      mynetworks = [ "127.0.0.0/8" "[::1]/128" "172.16.0.0/12" "192.168.2.67/32" "10.77.0.2/32" ];
 
 
       # AWS SES relay configuratie (host:port formaat met brackets voor SASL)

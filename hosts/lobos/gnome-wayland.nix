@@ -73,7 +73,11 @@ in
         # greeterSessions vooraan: verbergt hyprland.desktop (zonder uwsm), zodat alleen
         # "Hyprland (uwsm-managed)" overblijft. Overschrijft de mkDefault-command van displayManager.regreet.
         command = "${pkgs.writeShellScript "regreet-session" ''
-          export XDG_DATA_DIRS="${greeterSessions}/share:${config.services.displayManager.sessionData.desktops}/share''${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
+          # ReGreet 0.5 decodeert een statische achtergrond via glycin (loaders + MIME-db +
+          # bwrap). Zonder deze drie valt het terug op de GStreamer-videopad: 100% CPU,
+          # fd-lek op background.jpg en na ~15 s een bevroren login (nixpkgs #557002).
+          export XDG_DATA_DIRS="${greeterSessions}/share:${pkgs.glycin-loaders}/share:${pkgs.shared-mime-info}/share:${config.services.displayManager.sessionData.desktops}/share''${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
+          export PATH="${pkgs.bubblewrap}/bin:$PATH"
           exec ${pkgs.dbus}/bin/dbus-run-session ${lib.getExe pkgs.cage} ${lib.escapeShellArgs config.services.displayManager.regreet.cageArgs} -- ${regreetOneScreen}
         ''}";
         user = "greeter";

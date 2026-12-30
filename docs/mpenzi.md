@@ -141,6 +141,17 @@ In nixpkgs 26.05 hangt dat pakket aan Electron 41, dat EOL is en als insecure st
 insecure pakket op de laptop van een beginnende gebruiker willen we niet. Jitsi werkt in Chrome net
 zo goed, dus het is een webapp geworden.
 
+## Energiebeheer en podcastprofiel
+
+Standaard gelden de Plasma-energie-instellingen (in slaapstand na inactiviteit, op batterij en
+aan de lader). Voor een podcastopname kan het aparte profiel **podcast** aan: via het icoon in de
+systeembalk (rood opnamepunt, alleen zichtbaar als het aan staat), menu **Podcastprofiel aan/uit** of
+`podcast-profiel aan|uit|status|toggle`. Het blokkeert slaapstand,
+schermvergrendeling en scherm-uit zolang het aanstaat; het staat standaard uit en stopt bij
+uitloggen of herstarten. Bij de eerste deploy daarna worden Maaikes oude
+`powermanagementprofilesrc` en `powerdevilrc` eenmalig als `*.bak-<datum>` opzijgezet, zodat
+Plasma weer de systeemdefaults gebruikt. Zie `docs/podcast-mpenzi.md`.
+
 ## Slaapstand (IdeaPad 5 14ARE05)
 
 Dit model kent alleen `s2idle` (BIOS `DTCN24WW`; fwupd heeft geen BIOS-update, Lenovo's installer

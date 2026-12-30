@@ -36,6 +36,22 @@ Ontbreekt een microfoon, dan start er niets en zegt de melding welke. In een ter
 Beide routes nemen één stereostream op (`podcast-2mics`), dus de sporen lopen sample-exact gelijk.
 `podrec` splitst die bij het stoppen met `sox`.
 
+## Podcastprofiel (energiebeheer)
+
+Tijdens een opname moet de laptop niet in slaapstand gaan en het scherm niet vergrendelen of
+uitvallen. Daarvoor is er het profiel `podcast`, naast het gewone Plasma-energiebeheer:
+
+- Systeembalk: alleen zichtbaar als het profiel aan staat (rood opnamepunt). Klik wisselt;
+  de tooltip zegt expliciet "Podcastprofiel: aan". Staat het profiel uit, dan is er geen icoon.
+- Menu: **Podcastprofiel aan** en **Podcastprofiel uit**.
+- Terminal: `podcast-profiel aan|uit|status|toggle`.
+
+Het profiel gebruikt `kde-inhibit --power --screenSaver` (Plasma) plus `systemd-inhibit` voor
+`idle`, `sleep` en het deksel in de gebruikersservice `podcast-profiel.service`. Het staat standaard uit; na uitloggen of herstarten staat het weer
+uit en gelden de normale Plasma-instellingen (standaard: in slaapstand na inactiviteit, op
+batterij en aan de lader). Het is bewust een aparte schakelaar: bij de opnameknop (`podrec`)
+moet je hem zelf aanzetten, en na afloop weer uit.
+
 ## Volume en koptelefoon
 
 - **Volume per microfoon:** Plasma > geluid > invoerapparaten, schuif van "Podcast mic 1" of "2".

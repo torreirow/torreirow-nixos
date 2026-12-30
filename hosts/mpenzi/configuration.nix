@@ -69,6 +69,38 @@
   # Beheeraccount wtoorren (wheel, ssh-sleutel, zsh + home-manager): modules/wtoorren-admin.nix.
   toorren.admin.enable = true;
 
+  ########## WAZUH ##########
+  # Agent voor de centrale Wazuh-manager op malandro (10.77.0.1 via Nebula).
+  # FIM/SCA/VD-tuning en precheck komen uit de gedeelde endpoint-module.
+  age.secrets.wazuh-authd-password = {
+    file = ../../secrets/wazuh-authd-password.age;
+    path = "/run/secrets/wazuh-authd-password";
+    owner = "root";
+    group = "root";
+    mode = "0400";
+  };
+
+  services.endpointProtection.wazuh.agent = {
+    enable = true;
+    managerHost = "10.77.0.1";
+    agentName = "mpenzi";
+    agentAuthPasswordFile = config.age.secrets.wazuh-authd-password.path;
+    registrationCaFile = "${../lobos/wazuh-ca.pem}";
+    labels = {
+      role = "workstation";
+      location = "home";
+      owner = "maaike";
+    };
+  };
+
+  ########## VULNFLOW ##########
+  # Lokale vulnix-scan + triage; statuswijzigingen gaan als JSONL-events
+  # naar de Wazuh-agent. Nog geen allowlist/overrides; vul die na beoordeling.
+  services.endpointProtection.vulnFlow = {
+    enable = true;
+    wazuh.enable = true;
+  };
+
   ########## SSH ##########
   services.openssh = {
     enable = true;

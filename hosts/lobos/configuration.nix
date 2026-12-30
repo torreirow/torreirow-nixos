@@ -6,6 +6,7 @@
     [ # Include the results of the hardware scan.
     ./hardware-configuration.nix
     ./programs.nix
+    ./mail.nix
     ./fonts.nix
     ./python.nix
     ./gnome-wayland.nix
@@ -109,7 +110,45 @@ boot.binfmt.preferStaticEmulators = true;
   # Audit-regels, kernelparameters en firewall-zichtbaarheid: zie
   # ./security-hardening.nix
   security.auditd.enable = true;
-  security.apparmor.enable = false;
+  # AppArmor-LSM; bij volgende reboot actief (kernel-parameter + profielen).
+  security.apparmor.enable = true;
+
+  # Endpoint protection PoC (Falco, ClamAV, osquery) uit
+  # nixnation/nixendpoint-protection.
+  services.endpointProtection.enable = true;
+
+  # Wazuh-agent: centraal zicht en compliance op de manager/indexer/dashboard
+  # op malandro (10.77.0.1 over Nebula).
+  services.endpointProtection.wazuh.agent = {
+    enable = true;
+    managerHost = "10.77.0.1";
+    agentAuthPasswordFile = config.age.secrets.wazuh-authd-password.path;
+    # Publiek CA-certificaat van de Wazuh-manager (malandro).
+    registrationCaFile = "${./wazuh-ca.pem}";
+    agentName = "lobos";
+    labels = {
+      role = "workstation";
+      location = "home";
+      owner = "wtoorren";
+    };
+  };
+
+  # vulnflow: lokale CVE-scan/triage, gerichte overrides en Wazuh-events.
+  services.endpointProtection.vulnFlow = {
+    enable = true;
+    triage.kernel.source = "kernel.org";
+    wazuh.enable = true;
+    audit.flatpak.enable = true;
+    update = {
+      enable = true;
+      flakeDir = "/home/wtoorren/data/git/torreirow/torreirow-nixos";
+      host = "lobos";
+      mode = "propose";
+    };
+    # Zonder CVE-bron blijven kernel-CVE's needs-review; vul later een bron in:
+    # triage.kernel.cveDataFile = ...; of cveDataUrl = "...";
+    # allowlist = [ { cve = "..."; package = "..."; reason = "..."; reviewBefore = "YYYY-MM-DD"; } ];
+  };
   fileSystems."/proc" = {
     device = "proc";
     fsType = "proc";
@@ -192,6 +231,7 @@ environment.variables.EDITOR = "vim";
 
 
   services.pulseaudio.enable = false;
+
 
   # Lock Sandberg 126-40 microphone volume - prevent apps (Zoom, Teams, Slack) from permanently changing it
   services.pipewire.wireplumber.extraConfig."51-sandberg-volume-lock" = {
@@ -283,7 +323,35 @@ environment.variables.EDITOR = "vim";
 
   # Enable the OpenSSH daemon.
   services.openssh.enable = true;
-  services.openssh.extraConfig = "LoginGracetime=0";
+  services.openssh.settings = {
+    # CIS Distribution Independent Linux 5.2.x (Wazuh SCA).
+    PermitRootLogin = "no";
+    PasswordAuthentication = false;
+    KbdInteractiveAuthentication = false;
+    PermitEmptyPasswords = false;
+    PermitUserEnvironment = false;
+    MaxAuthTries = 4;
+    MaxSessions = 4;
+    MaxStartups = "10:30:60";
+    LoginGraceTime = 60;
+    LogLevel = "VERBOSE";
+    IgnoreRhosts = true;
+    HostbasedAuthentication = false;
+    AllowTcpForwarding = false;
+    X11Forwarding = false;
+    UsePAM = true;
+    ClientAliveInterval = 300;
+    ClientAliveCountMax = 3;
+    AllowUsers = [ "wtoorren" ];
+    Banner = "/etc/issue.net";
+  };
+  # Let op: de sshd -T-gebaseerde SCA-checks blijven falen omdat
+  # wazuh-modulesd onprivileged de private hostkeys niet kan lezen; de
+  # rechtenchecks op de store-symlink /etc/ssh/sshd_config zijn eveneens
+  # NixOS-eigenaardigheden. Config hierboven is wel de effectieve hardening.
+  environment.etc."issue.net".text = ''
+    Authorized access only. Disconnect if you are not an authorized user.
+  '';
   services.gnome.gnome-keyring.enable = true;
 programs.seahorse.enable = true;
 security.pam.services.login.enableGnomeKeyring = true;

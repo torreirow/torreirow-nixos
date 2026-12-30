@@ -3,6 +3,7 @@
 
   inputs = {
     agenix.url = "github:ryantm/agenix";
+    endpoint-protection.url = "path:/home/wtoorren/data/git/nixnation/nixendpoint-protection";
     nixpkgs.url = "github:NixOs/nixpkgs/nixos-26.11";
     nixpkgs-2511.url = "github:NixOS/nixpkgs/nixos-25.11";
     nixpkgs-luca.url = "github:Caspersonn/nixpkgs";
@@ -18,22 +19,24 @@
     race.url = "github:wearetechnative/race";
     brigit.url = "github:wearetechnative/brigit";
     jsonify-aws-dotfiles.url = "github:wearetechnative/jsonify-aws-dotfiles";
-    dirty-repo-scanner.url = "github:mipmip/dirty-repo-scanner";
     openspec.url = "github:Fission-AI/OpenSpec";
+    # openspec's eigen flake.lock pint een oude nixpkgs (jan 2026) met
+    # nodejs 24.12/glibc 2.40-66; gebruik de host-nixpkgs voor de build.
+    openspec.inputs.nixpkgs.follows = "nixpkgs";
     parsh.url = "github:torreirow/parsh";
     linny-web.url = "github:torreirow/linny-web-theme";
     linny-mcp.url = "github:torreirow/linny-mcp-server";
     linny-mcp.inputs.nixpkgs.follows = "nixpkgs";
     dindoa.url = "github:torreirow/dindoa";
     dindoa.inputs.nixpkgs.follows = "nixpkgs";
-    specgetty.url = "github:mipmip/specgetty";
     soltty.url = "github:torreirow/soltty";
     ragenx.url = "github:torreirow/ragenx/v0.2.0";
     ragenx.inputs.nixpkgs.follows = "nixpkgs";
     rbw.url = "github:torreirow/rbw";
-    rme.url = "github:mipmip/rme";
+    sextant.url = "git+https://codeberg.org/DAWO/DAWO-Sextant";
     nivis.url = "github:nivis-project/nivis";
     nivis.inputs.nixpkgs.follows = "nixpkgs";
+    rme.url = "github:mipmip/rme";
     huphop.url = "github:mipmip/huphop";
     lif.url = "github:rierek/lif";
     solidtime-waybar.url = "github:torreirow/solidtime-waybar";
@@ -61,19 +64,17 @@
 
 
 
-  outputs = inputs@{ self, nixpkgs, unstable, home-manager, agenix, nixvim, bmc, homeage, dirty-repo-scanner, race, brigit, jsonify-aws-dotfiles, nixpkgs-2505, nixpkgs-2511, nixpkgs-luca, openspec, teejay, parsh, specgetty, soltty, ragenx, rme, walker, solidtime-waybar, hyprquickframe, rbw, linny-web, linny-mcp, dindoa, huphop, lif, wayle-src, nivis}:
+  outputs = inputs@{ self, nixpkgs, unstable, home-manager, agenix, endpoint-protection, nixvim, bmc, homeage, race, brigit, jsonify-aws-dotfiles, nixpkgs-2505, nixpkgs-2511, nixpkgs-luca, openspec, teejay, parsh, soltty, ragenx, rme, walker, solidtime-waybar, hyprquickframe, rbw, linny-web, linny-mcp, dindoa, huphop, lif, wayle-src, sextant, nivis}:
   let 
     system = "x86_64-linux";
     extraPkgs= { pkgs, ...}: {
       environment.systemPackages = [
         bmc.packages."${system}".bmc
-        dirty-repo-scanner.packages."${system}".dirty-repo-scanner
         race.packages."${system}".race
         brigit.packages."${system}".brigit
         jsonify-aws-dotfiles.packages."${system}".jsonify-aws-dotfiles
         openspec.packages."${system}".default
         parsh.packages."${system}".default
-        specgetty.packages."${system}".specgetty
         soltty.packages."${system}".soltty
         ragenx.packages."${system}".default
         rme.packages."${system}".rme
@@ -147,8 +148,11 @@
         defaults
         extraPkgs
         agenix.nixosModules.default
+        inputs.endpoint-protection.nixosModules.default
+        inputs.endpoint-protection.nixosModules.wazuh
+        inputs.endpoint-protection.nixosModules.vulnFlow
         ./hosts/lobos/configuration.nix
-        { environment.systemPackages = [ huphop.packages.${system}.default nivis.packages.${system}.nivis ]; }
+        { environment.systemPackages = [ huphop.packages.${system}.default sextant.packages.${system}.sextant nivis.packages.${system}.nivis ]; }
         ./modules/tnaws.nix
         ./modules/jiratui.nix
       ];
@@ -193,6 +197,7 @@
         inputs.linny-web.nixosModules.linny-web
         inputs.linny-mcp.nixosModules.linny-mcp
         inputs.dindoa.nixosModules.default
+        inputs.endpoint-protection.nixosModules.wazuh
         # Immich uit unstable (3.x): 26.05 heeft alleen 2.7.5, dat geen updates meer krijgt
         # en als insecure gemarkeerd is. Module en pakket komen samen uit dezelfde input.
         {
@@ -221,6 +226,8 @@
       in [
         defaults
         agenix.nixosModules.default
+        inputs.endpoint-protection.nixosModules.wazuh
+        inputs.endpoint-protection.nixosModules.vulnFlow
         (import ./modules/wtoorren-admin.nix { inherit home-manager nixvim bmc race; })
         ./hosts/mpenzi/configuration.nix
       ];
@@ -437,6 +444,15 @@
         _module.args.unstable = import unstable { inherit system; config.allowUnfree = true; };
       };
     };
+
+  # rebuild-remote: drv-closure alleen naar hosts met vulnflow-scan.service.
+  checks.x86_64-linux.rebuild-remote =
+    nixpkgs.legacyPackages.x86_64-linux.runCommand "rebuild-remote-test" {
+      nativeBuildInputs = with nixpkgs.legacyPackages.x86_64-linux; [ bash coreutils gnugrep ];
+    } ''
+      bash ${./modules/rebuild-remote_test.sh} ${./home/module/rebuild-remote/rebuild-remote.sh}
+      touch $out
+    '';
 
   # Nebula-mesh: toegangsbeleid tussen malandro, lobos en mpenzi (modules/nebula.nix).
   # App-standaarden van maaike: seeds en herstel-app (modules/maaike-apps.nix).

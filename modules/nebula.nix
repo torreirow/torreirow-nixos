@@ -36,6 +36,11 @@ let
       ip = "10.77.0.1";
       inbound = [
         { port = 8096; proto = "tcp"; host = "lobos"; } # linny-mcp (modules/linny-mcp.nix)
+        { port = 5601; proto = "tcp"; host = "lobos"; } # Wazuh dashboard
+        { port = 5601; proto = "tcp"; host = "mpenzi"; } # Wazuh dashboard
+        { port = 1514; proto = "tcp"; host = "any"; } # Wazuh agent traffic
+        { port = 1515; proto = "tcp"; host = "any"; } # Wazuh agent enrollment
+        { port = 25; proto = "tcp"; host = "lobos"; } # Postfix-relay voor lobos (alleen via Nebula)
       ];
     };
     lobos = {

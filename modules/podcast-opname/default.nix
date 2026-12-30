@@ -14,6 +14,27 @@
 let
   cfg = config.toorren.podcast;
   podrec = pkgs.callPackage ./package.nix { };
+  podcastProfiel = pkgs.writeShellApplication {
+    name = "podcast-profiel";
+    runtimeInputs = [ pkgs.systemd pkgs.libnotify ];
+    text = builtins.readFile ./podcast-profiel.sh;
+  };
+  pythonWithDb = pkgs.python3.withPackages (ps: [ ps.dbus-next ]);
+  podcastIndicator = pkgs.writeShellApplication {
+    name = "podcast-profiel-indicator";
+    runtimeInputs = [ pkgs.systemd ];
+    text = ''
+      export PODCAST_PROFIEL=${podcastProfiel}/bin/podcast-profiel
+      exec ${pythonWithDb}/bin/python3 ${./podcast-profiel-indicator.py} "$@"
+    '';
+  };
+  profielItem = action: label: icon: pkgs.makeDesktopItem {
+    name = "podcast-profiel-${action}";
+    desktopName = label;
+    exec = "${podcastProfiel}/bin/podcast-profiel ${action}";
+    inherit icon;
+    categories = [ "AudioVideo" "Audio" ];
+  };
   mics = [
     { n = "1"; path = cfg.mic1Path; channel = "FL"; }
     { n = "2"; path = cfg.mic2Path; channel = "FR"; }
@@ -109,6 +130,36 @@ in
       }
     '';
 
-    environment.systemPackages = [ podrec ];
+    # Profiel "podcast": zolang dit aanstaat blijven scherm en slaapstand aan. Standaard staat
+    # het uit en gelden de gewone Plasma-energie-instellingen. Zie docs/podcast-mpenzi.md.
+    systemd.user.services.podcast-profiel = {
+      description = "Podcastprofiel: scherm en slaapstand geblokkeerd";
+      serviceConfig = {
+        ExecStart = "${pkgs.systemd}/bin/systemd-inhibit --what=idle:sleep:handle-lid-switch --who=podcast-profiel --why=Podcastopname ${pkgs.kdePackages.kde-cli-tools}/bin/kde-inhibit --power --screenSaver ${pkgs.coreutils}/bin/sleep infinity";
+        Restart = "on-failure";
+        RestartSec = 2;
+      };
+    };
+
+    # Indicator in de systeembalk: altijd zichtbaar (microfoon = uit, rood opnamepunt = aan).
+    systemd.user.services.podcast-profiel-indicator = {
+      description = "Podcastprofiel-indicator in de systeembalk";
+      partOf = [ "graphical-session.target" ];
+      after = [ "plasma-core.target" ];
+      wantedBy = [ "plasma-workspace.target" ];
+      serviceConfig = {
+        ExecStart = "${podcastIndicator}/bin/podcast-profiel-indicator";
+        Restart = "on-failure";
+        RestartSec = 5;
+      };
+    };
+
+    environment.systemPackages = [
+      podrec
+      podcastProfiel
+      podcastIndicator
+      (profielItem "aan" "Podcastprofiel aan" "media-playback-start")
+      (profielItem "uit" "Podcastprofiel uit" "media-playback-stop")
+    ];
   };
 }

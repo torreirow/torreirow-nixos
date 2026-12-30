@@ -31,6 +31,9 @@
         machine.succeed("grep -qx 'hwdec=auto' /home/maaike/.config/smplayer/smplayer.ini")
         machine.succeed("grep -qx 'RecordingDevice=podcast' /home/maaike/.config/audacity/audacity.cfg")
         machine.succeed("grep -qx 'RecordChannels=2' /home/maaike/.config/audacity/audacity.cfg")
+        machine.succeed("test -f /home/maaike/.fonts/egh/LetterGothicStd.otf")
+        machine.succeed("test -f /home/maaike/.fonts/egh/blenda-script.ttf")
+        machine.succeed("test \"$(stat -c %U /home/maaike/.fonts/egh/LetterGothicStd.otf)\" = maaike")
 
     with subtest("tweede activatie overschrijft niets"):
         machine.succeed(f"su maaike -c 'echo eigen-keuze >> {cfg}'")

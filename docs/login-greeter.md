@@ -78,6 +78,16 @@ Fix (`hosts/lobos/gnome-wayland.nix`):
 Controle: na inloggen `loginctl list-sessions` → geen greeter-sessie meer, en
 `systemctl status user@989.service` → inactive.
 
+## Achtergrond via glycin (geen GStreamer)
+
+ReGreet 0.5 laadt een statische achtergrond via glycin; de loaders (`glycin-loaders`), de
+MIME-database (`shared-mime-info`) en `bwrap` (`bubblewrap`) moeten vindbaar zijn. In de
+greeter-sessie ontbraken ze (nixpkgs issue #557002), waardoor ReGreet terugviel op GStreamer:
+GStreamer-GL-spam, 100% CPU, een fd-lek op `background.jpg` (tot `Max open files` = 1024) en na
+~15 s een bevroren login die niet op klikken reageert. `regreet-session` zet nu beide paden
+(`XDG_DATA_DIRS` en `PATH`) expliciet. Controle na herstart van greetd: `regreet` idle ~0% CPU en
+`ls /proc/<regreet>/fd | wc -l` blijft laag.
+
 ## Valkuilen
 
 - **Switch toont de nieuwe greeter niet.** `greetd.service` heeft `X-RestartIfChanged=false` (zodat een
